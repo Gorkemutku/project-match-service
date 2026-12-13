@@ -1,0 +1,80 @@
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ProjectMatch.Service.Contracts;
+using ProjectMatch.Service.Data;
+using ProjectMatch.Service.Models;
+
+namespace ProjectMatch.Service.Controllers
+{
+    
+    [ApiController]
+    [Route("api/projects_posts")]
+    public class ProjectPostController : ControllerBase
+    {
+        private readonly ProjectMatchDbContext _Context;
+        public ProjectPostController(ProjectMatchDbContext context)
+        {
+            _Context = context;
+        }
+        [HttpPost]
+        public async Task<ActionResult<ProjectPostResponse>> Create([FromBody] CreateProjectPostRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Title))
+            {
+                return BadRequest("Title alanı boş bırakılamaz.");
+            }
+
+            var post = new ProjectPost
+            {
+                Id = Guid.NewGuid(),
+                OwnerUserId = request.OwnerUserId,
+                Title = request.Title.Trim(),
+                CompetitionOrTopic = request.CompetitionOrTopic.Trim(),
+                Description = request.Description.Trim(),
+                RequiredSkills = request.RequiredSkills,
+                Status = "OPEN",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.ProjectPosts.Add(post);
+            await _context.SaveChangesAsync();
+
+            var response = MapToResponse(post);
+            return CreatedAtAction(nameof(GetById), new { id = post.Id }, response);
+        }
+        [HttpGet]
+        public async Task<ActionResult<List<ProjectPostResponse>>> GetAll()
+        {
+            var Posts= await _Context.ProjectPosts
+                .AsTracking()
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync();
+            var response = Posts.Select(MapToResponse).ToList();
+            return Ok(response);
+        }
+        [HttpGet("{id:guid}")]
+        public async Task<ActionResult<ProjectPostResponse>> GetById(Guid id)
+        {
+            var post = await _Context.ProjectPosts
+                .AsTracking()
+                .FirstOrDefaultAsync(x => x.Id == id);
+            if (post == null)
+            {
+                return NotFound();
+            }
+            return Ok(MapToResponse(post));
+        }
+        private static ProjectPostResponse MapToResponse(ProjectPost post) => new()
+        {
+            Id = post.Id,
+            OwnerUserId = post.OwnerUserId,
+            Title = post.Title,
+            CompetitionOrTopic = post.CompetitionOrTopic,
+            Description = post.Description,
+            RequiredSkills = post.RequiredSkills,
+            Status = post.Status,
+            CreatedAt = post.CreatedAt
+        };
+    }
+}

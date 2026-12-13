@@ -5,6 +5,7 @@ using ProjectMatch.Service.Contracts;
 using ProjectMatch.Service.Data;
 using ProjectMatch.Service.Models;
 
+
 namespace ProjectMatch.Service.Controllers
 {
     
@@ -37,8 +38,8 @@ namespace ProjectMatch.Service.Controllers
                 CreatedAt = DateTime.UtcNow
             };
 
-            _context.ProjectPosts.Add(post);
-            await _context.SaveChangesAsync();
+            _Context.ProjectPosts.Add(post);
+            await _Context.SaveChangesAsync();
 
             var response = MapToResponse(post);
             return CreatedAtAction(nameof(GetById), new { id = post.Id }, response);

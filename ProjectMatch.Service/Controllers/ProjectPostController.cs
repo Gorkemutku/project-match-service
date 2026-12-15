@@ -10,7 +10,7 @@ namespace ProjectMatch.Service.Controllers
 {
     
     [ApiController]
-    [Route("api/projects_posts")]
+    [Route("api/projects-posts")]
     public class ProjectPostController : ControllerBase
     {
         private readonly ProjectMatchDbContext _Context;
@@ -64,6 +64,24 @@ namespace ProjectMatch.Service.Controllers
             {
                 return NotFound();
             }
+            return Ok(MapToResponse(post));
+        }
+        [HttpPatch("{id:guid}/status")]
+        public async Task<ActionResult<ProjectPostResponse>> UpdateStatus(Guid id, [FromBody] UpdateProjectPostStatusRequest request)
+        {
+            var normalizedStatus = request.Status.Trim().ToUpperInvariant();
+            if (normalizedStatus != "OPEN" && normalizedStatus != "CLOSED")
+            {
+                return BadRequest("Geçersiz durum değeri. 'OPEN' veya 'CLOSED' olmalıdır.");
+            }
+            var post= await _Context.ProjectPosts
+                .FirstOrDefaultAsync(x => x.Id == id);
+            if (post == null)
+            {
+                return NotFound();
+            }
+            post.Status = normalizedStatus;
+            await _Context.SaveChangesAsync();
             return Ok(MapToResponse(post));
         }
         private static ProjectPostResponse MapToResponse(ProjectPost post) => new()

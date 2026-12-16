@@ -84,6 +84,62 @@ namespace ProjectMatch.Service.Controllers
             await _Context.SaveChangesAsync();
             return Ok(MapToResponse(post));
         }
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            var post = await _Context.ProjectPosts
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (post == null)
+            {
+                return NotFound();
+            }
+
+            _Context.ProjectPosts.Remove(post);
+            await _Context.SaveChangesAsync();
+
+            return NoContent();
+        }
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<ProjectPostResponse>> Update(
+    Guid id,
+    [FromBody] UpdateProjectPostRequest request)
+        {
+            var post = await _Context.ProjectPosts
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (post == null)
+            {
+                return NotFound();
+            }
+
+            if (request.Title != null)
+            {
+                post.Title = request.Title.Trim();
+            }
+
+            if (request.CompetitionOrTopic != null)
+            {
+                post.CompetitionOrTopic = request.CompetitionOrTopic.Trim();
+            }
+
+            if (request.Description != null)
+            {
+                post.Description = request.Description.Trim();
+            }
+
+            if (request.RequiredSkills != null)
+            {
+                post.RequiredSkills = request.RequiredSkills
+                    .Where(s => !string.IsNullOrWhiteSpace(s))
+                    .Select(s => s.Trim())
+                    .ToList();
+            }
+
+            await _Context.SaveChangesAsync();
+
+            return Ok(MapToResponse(post));
+        }
         private static ProjectPostResponse MapToResponse(ProjectPost post) => new()
         {
             Id = post.Id,

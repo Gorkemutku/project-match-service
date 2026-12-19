@@ -1,4 +1,4 @@
-namespace ProjectMatch.Service
+namespace FoodQr.Service
 {
     public class WeatherForecast
     {

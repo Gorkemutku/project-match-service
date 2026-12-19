@@ -1,0 +1,45 @@
+using FoodQr.Service.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace FoodQr.Service.Data;
+
+public class FoodQrDbContext : DbContext
+{
+    public FoodQrDbContext(DbContextOptions<FoodQrDbContext> options) : base(options) { }
+
+    public DbSet<MealQrOffer> MealQrOffers => Set<MealQrOffer>();
+    public DbSet<MealQrRequest> MealQrRequests => Set<MealQrRequest>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<MealQrOffer>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.DiningHall).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.QrStorageKey).HasMaxLength(260).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasIndex(x => new { x.MealDate, x.BuyerUserId })
+                .IsUnique()
+                .HasFilter("\"BuyerUserId\" IS NOT NULL AND \"Status\" IN ('Transferred', 'Completed')");
+
+            entity.HasIndex(x => new { x.MealDate, x.SellerUserId })
+                .IsUnique()
+                .HasFilter("\"Status\" IN ('Available', 'Transferred', 'Completed')");
+        });
+
+        modelBuilder.Entity<MealQrRequest>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasOne(x => x.Offer)
+                .WithMany(x => x.Requests)
+                .HasForeignKey(x => x.OfferId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(x => new { x.OfferId, x.RequesterUserId }).IsUnique();
+        });
+    }
+}

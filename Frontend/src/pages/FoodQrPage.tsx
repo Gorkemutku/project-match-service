@@ -8,8 +8,8 @@ import {
 } from "../api/foodQrApi";
 
 export function FoodQrPage() {
-    const [sellerUserId, setSellerUserId] = useState(crypto.randomUUID());
-    const [requesterUserId, setRequesterUserId] = useState(crypto.randomUUID());
+    const [sellerUserId, setSellerUserId] = useState<string>(crypto.randomUUID());
+    const [requesterUserId, setRequesterUserId] = useState<string>(crypto.randomUUID());
     const [mealDate, setMealDate] = useState(() => {
         const d = new Date();
         d.setDate(d.getDate() + 1);

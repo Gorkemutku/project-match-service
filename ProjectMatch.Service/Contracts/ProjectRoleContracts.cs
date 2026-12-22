@@ -16,6 +16,12 @@ namespace ProjectMatch.Service.Contracts
         public int Capacity { get; set; } = 1;
     }
 
+    public class UpdateRoleStatusRequest
+    {
+        [Required]
+        public bool? IsClosed { get; set; }
+    }
+
     public class ProjectRoleResponse
     {
         public Guid Id { get; set; }
@@ -23,6 +29,7 @@ namespace ProjectMatch.Service.Contracts
         public List<string> RequiredSkills { get; set; } = new();
         public int Capacity { get; set; }
         public int AcceptedCount { get; set; }
+        public bool IsClosed { get; set; }
         public bool AcceptsApplications { get; set; }
     }
 }

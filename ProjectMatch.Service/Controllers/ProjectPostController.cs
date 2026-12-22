@@ -112,6 +112,30 @@ namespace ProjectMatch.Service.Controllers
 
             return Ok(await MapToResponseAsync(post));
         }
+        // Sahibi aradığı kişiyi bulunca yalnızca o rolü kapatır; diğer roller başvuru almaya devam eder.
+        [HttpPatch("{id:guid}/roles/{roleId:guid}/status")]
+        public async Task<IActionResult> UpdateRoleStatus(Guid id, Guid roleId, [FromBody] UpdateRoleStatusRequest request)
+        {
+            var post = await _Context.ProjectPosts
+                .Include(x => x.Roles)
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            var role = post?.Roles.FirstOrDefault(r => r.Id == roleId);
+            if (post == null || role == null)
+            {
+                return NotFound();
+            }
+
+            if (post.OwnerUserId != CurrentUserId)
+            {
+                return Forbid();
+            }
+
+            role.IsClosed = request.IsClosed!.Value;
+            await _Context.SaveChangesAsync();
+
+            return Ok(await MapToResponseAsync(post));
+        }
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
@@ -191,27 +215,12 @@ namespace ProjectMatch.Service.Controllers
                 post.ApplicationDeadline = request.ApplicationDeadline;
             }
 
-            await using var tx = await _Context.Database.BeginTransactionAsync();
-
             if (request.Roles != null)
             {
-                // Rolleri kilitle: biz kontenjanı değiştirirken aynı anda yeni üye kabul edilemesin.
-                await _Context.Database.ExecuteSqlAsync(
-                    $"""SELECT 1 FROM "ProjectRoles" WHERE "ProjectPostId" = {id} ORDER BY "Id" FOR UPDATE""");
-
                 var accepted = await CountAcceptedByRoleAsync([id]);
-                foreach (var (roleId, count) in accepted)
+                if (accepted.Keys.Any(roleId => request.Roles.All(r => r?.Id != roleId)))
                 {
-                    var sent = request.Roles.FirstOrDefault(r => r?.Id == roleId);
-                    if (sent == null)
-                    {
-                        return Conflict("Kabul edilmiş üyesi olan rol silinemez.");
-                    }
-
-                    if (sent.Capacity < count)
-                    {
-                        return Conflict("Kontenjan, kabul edilmiş üye sayısının altına indirilemez.");
-                    }
+                    return Conflict("Ekipte üyesi olan rol silinemez. Önce üyeyi çıkarın ya da rolü kapatın.");
                 }
 
                 var rolesError = ValidateRoles(request.Roles) ?? ApplyRoles(post, request.Roles);
@@ -222,7 +231,6 @@ namespace ProjectMatch.Service.Controllers
             }
 
             await _Context.SaveChangesAsync();
-            await tx.CommitAsync();
 
             return Ok(await MapToResponseAsync(post));
         }
@@ -304,8 +312,9 @@ namespace ProjectMatch.Service.Controllers
                 RequiredSkills = r.RequiredSkills,
                 Capacity = r.Capacity,
                 AcceptedCount = accepted.GetValueOrDefault(r.Id),
+                IsClosed = r.IsClosed,
                 AcceptsApplications = post.AcceptsApplications(TurkeyClock.Today())
-                    && accepted.GetValueOrDefault(r.Id) < r.Capacity
+                    && !r.IsClosed
             }).ToList(),
             Status = post.Status,
             CreatedAt = post.CreatedAt

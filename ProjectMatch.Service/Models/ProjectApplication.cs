@@ -7,7 +7,8 @@ namespace ProjectMatch.Service.Models
     {
         Pending,
         Accepted,
-        Rejected
+        Rejected,
+        Removed // Kabul edilmişti, ilan sahibi ekipten çıkardı
     }
 
     // Bir öğrencinin tek bir role başvurusu. İki role başvuran kişinin iki kaydı olur.

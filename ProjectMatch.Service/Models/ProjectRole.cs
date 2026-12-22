@@ -9,7 +9,8 @@ namespace ProjectMatch.Service.Models
 
         public string Title { get; set; } = string.Empty;
         public List<string> RequiredSkills { get; set; } = new();
-        public int Capacity { get; set; } // Kaç kişi aranıyor
+        public int Capacity { get; set; } // Kaç kişi aranıyor (bilgi amaçlı, dolunca rol kendiliğinden kapanmaz)
+        public bool IsClosed { get; set; } // İlan sahibi aradığını bulunca kendisi kapatır.
         public int SortOrder { get; set; } // Roller ilanda yazıldığı sırayla gösterilsin.
     }
 }

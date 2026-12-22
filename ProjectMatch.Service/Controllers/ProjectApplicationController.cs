@@ -49,9 +49,9 @@ namespace ProjectMatch.Service.Controllers
                 return Conflict("Bu ilan artık başvuru almıyor.");
             }
 
-            if (await CountAcceptedAsync(roleId) >= role.Capacity)
+            if (role.IsClosed)
             {
-                return Conflict("Bu rolün kontenjanı doldu.");
+                return Conflict("Bu rol başvuruya kapatıldı.");
             }
 
             var application = new ProjectApplication
@@ -144,16 +144,13 @@ namespace ProjectMatch.Service.Controllers
         [HttpPost("project-applications/{id:guid}/accept")]
         public async Task<IActionResult> Accept(Guid id)
         {
-            await using var tx = await _Context.Database.BeginTransactionAsync();
-
             var application = await FindWithPostAsync(id);
             if (application == null)
             {
                 return NotFound("Başvuru bulunamadı.");
             }
 
-            var role = application.Role!;
-            if (role.ProjectPost!.OwnerUserId != CurrentUserId)
+            if (application.Role!.ProjectPost!.OwnerUserId != CurrentUserId)
             {
                 return Forbid();
             }
@@ -163,30 +160,8 @@ namespace ProjectMatch.Service.Controllers
                 return Conflict("Yalnızca bekleyen başvuru kabul edilebilir.");
             }
 
-            // Rol satırını kilitle: aynı role gelen ikinci kabul, bu transaction bitene kadar burada bekler.
-            var capacity = await _Context.Database
-                .SqlQuery<int>($"""SELECT "Capacity" AS "Value" FROM "ProjectRoles" WHERE "Id" = {role.Id} FOR UPDATE""")
-                .ToListAsync();
-
-            if (capacity.Count == 0)
-            {
-                return NotFound("Rol az önce silindi.");
-            }
-
-            if (await CountAcceptedAsync(role.Id) >= capacity[0])
-            {
-                return Conflict("Bu rolün kontenjanı doldu.");
-            }
-
             application.Status = ApplicationStatus.Accepted;
-
-            var result = await SaveOrConflictAsync();
-            if (result is NoContentResult)
-            {
-                await tx.CommitAsync();
-            }
-
-            return result;
+            return await SaveOrConflictAsync();
         }
 
         [HttpPost("project-applications/{id:guid}/reject")]
@@ -212,8 +187,33 @@ namespace ProjectMatch.Service.Controllers
             return await SaveOrConflictAsync();
         }
 
+        // İlan sahibi, kabul ettiği üyeyi ekipten çıkarır.
+        [HttpPost("project-applications/{id:guid}/remove")]
+        public async Task<IActionResult> RemoveMember(Guid id)
+        {
+            var application = await FindWithPostAsync(id);
+            if (application == null)
+            {
+                return NotFound("Başvuru bulunamadı.");
+            }
+
+            if (application.Role!.ProjectPost!.OwnerUserId != CurrentUserId)
+            {
+                return Forbid();
+            }
+
+            if (application.Status != ApplicationStatus.Accepted)
+            {
+                return Conflict("Yalnızca ekipteki bir üye çıkarılabilir.");
+            }
+
+            application.Status = ApplicationStatus.Removed;
+            return await SaveOrConflictAsync();
+        }
+
+        // Başvuran bekleyen başvurusunu geri çeker ya da kabul edildiyse ekipten ayrılır.
         [HttpDelete("project-applications/{id:guid}")]
-        public async Task<IActionResult> Withdraw(Guid id)
+        public async Task<IActionResult> WithdrawOrLeave(Guid id)
         {
             var application = await _Context.ProjectApplications.FirstOrDefaultAsync(a => a.Id == id);
             if (application == null)
@@ -226,9 +226,9 @@ namespace ProjectMatch.Service.Controllers
                 return Forbid();
             }
 
-            if (application.Status != ApplicationStatus.Pending)
+            if (application.Status is ApplicationStatus.Rejected or ApplicationStatus.Removed)
             {
-                return Conflict("Yalnızca bekleyen başvuru geri çekilebilir.");
+                return Conflict("Sonuçlanmış başvuru geri çekilemez.");
             }
 
             _Context.ProjectApplications.Remove(application);
@@ -240,10 +240,6 @@ namespace ProjectMatch.Service.Controllers
                 .Include(a => a.Role)
                 .ThenInclude(r => r!.ProjectPost)
                 .FirstOrDefaultAsync(a => a.Id == id);
-
-        private Task<int> CountAcceptedAsync(Guid roleId) =>
-            _Context.ProjectApplications
-                .CountAsync(a => a.ProjectRoleId == roleId && a.Status == ApplicationStatus.Accepted);
 
         // Başvuruyu biz okuduktan sonra başkası değiştirdiyse üzerine yazmak yerine 409 döner.
         private async Task<IActionResult> SaveOrConflictAsync()

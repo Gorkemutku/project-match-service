@@ -128,6 +128,9 @@ namespace ProjectMatch.Service.Migrations
                     b.Property<int>("Capacity")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("ProjectPostId")
                         .HasColumnType("uuid");
 

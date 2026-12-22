@@ -8,6 +8,9 @@ namespace ProjectMatch.Service.Contracts
         public string? Title { get; set; }
         public string? CompetitionOrTopic { get; set; }
         public string? Description { get; set; }
+        [EmailAddress, MaxLength(254)]
+        public string? ContactEmail { get; set; }
+
         public DateOnly? ApplicationDeadline { get; set; }
 
         // null "dokunma" demek olduğu için tarihi kaldırmak ayrıca belirtilir.

@@ -5,6 +5,7 @@ namespace ProjectMatch.Service.Models
     {
         public Guid Id { get; set; } = Guid.NewGuid();
         public Guid ProjectPostId { get; set; }
+        public ProjectPost? ProjectPost { get; set; }
 
         public string Title { get; set; } = string.Empty;
         public List<string> RequiredSkills { get; set; } = new();

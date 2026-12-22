@@ -23,6 +23,57 @@ namespace ProjectMatch.Service.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ProjectMatch.Service.Models.ProjectApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApplicantName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ApplicantUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ProjectRoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicantUserId");
+
+                    b.HasIndex("ProjectRoleId", "ApplicantUserId")
+                        .IsUnique();
+
+                    b.ToTable("ProjectApplications");
+                });
+
             modelBuilder.Entity("ProjectMatch.Service.Models.ProjectPost", b =>
                 {
                     b.Property<Guid>("Id")
@@ -35,6 +86,10 @@ namespace ProjectMatch.Service.Migrations
                     b.Property<string>("CompetitionOrTopic")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -95,13 +150,26 @@ namespace ProjectMatch.Service.Migrations
                     b.ToTable("ProjectRoles");
                 });
 
+            modelBuilder.Entity("ProjectMatch.Service.Models.ProjectApplication", b =>
+                {
+                    b.HasOne("ProjectMatch.Service.Models.ProjectRole", "Role")
+                        .WithMany()
+                        .HasForeignKey("ProjectRoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+                });
+
             modelBuilder.Entity("ProjectMatch.Service.Models.ProjectRole", b =>
                 {
-                    b.HasOne("ProjectMatch.Service.Models.ProjectPost", null)
+                    b.HasOne("ProjectMatch.Service.Models.ProjectPost", "ProjectPost")
                         .WithMany("Roles")
                         .HasForeignKey("ProjectPostId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ProjectPost");
                 });
 
             modelBuilder.Entity("ProjectMatch.Service.Models.ProjectPost", b =>

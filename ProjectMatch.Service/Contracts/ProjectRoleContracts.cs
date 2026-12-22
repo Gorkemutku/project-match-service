@@ -22,5 +22,7 @@ namespace ProjectMatch.Service.Contracts
         public string Title { get; set; } = string.Empty;
         public List<string> RequiredSkills { get; set; } = new();
         public int Capacity { get; set; }
+        public int AcceptedCount { get; set; }
+        public bool AcceptsApplications { get; set; }
     }
 }

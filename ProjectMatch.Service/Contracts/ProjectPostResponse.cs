@@ -10,6 +10,7 @@ namespace ProjectMatch.Service.Contracts
         public string Title { get; set; } = string.Empty;
         public string CompetitionOrTopic { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
+        public string? ContactEmail { get; set; } // Yalnızca ilan sahibine döner
         public DateOnly? ApplicationDeadline { get; set; }
         public bool AcceptsApplications { get; set; }
         public List<ProjectRoleResponse> Roles { get; set; } = new();

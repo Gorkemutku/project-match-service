@@ -43,6 +43,7 @@ namespace ProjectMatch.Service.Controllers
                 Id = Guid.NewGuid(),
                 OwnerUserId = CurrentUserId,
                 OwnerName = CurrentUserName,
+                ContactEmail = request.ContactEmail.Trim(),
                 Title = request.Title.Trim(),
                 CompetitionOrTopic = request.CompetitionOrTopic.Trim(),
                 Description = request.Description.Trim(),
@@ -61,7 +62,7 @@ namespace ProjectMatch.Service.Controllers
             _Context.ProjectPosts.Add(post);
             await _Context.SaveChangesAsync();
 
-            var response = MapToResponse(post);
+            var response = await MapToResponseAsync(post);
             return CreatedAtAction(nameof(GetById), new { id = post.Id }, response);
         }
         [HttpGet]
@@ -72,7 +73,8 @@ namespace ProjectMatch.Service.Controllers
                 .Include(x => x.Roles)
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
-            var response = Posts.Select(MapToResponse).ToList();
+            var accepted = await CountAcceptedByRoleAsync(Posts.Select(p => p.Id).ToList());
+            var response = Posts.Select(p => MapToResponse(p, accepted)).ToList();
             return Ok(response);
         }
         [HttpGet("{id:guid}")]
@@ -86,7 +88,7 @@ namespace ProjectMatch.Service.Controllers
             {
                 return NotFound();
             }
-            return Ok(MapToResponse(post));
+            return Ok(await MapToResponseAsync(post));
         }
         [HttpPatch("{id:guid}/status")]
         public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateProjectPostStatusRequest request)
@@ -108,7 +110,7 @@ namespace ProjectMatch.Service.Controllers
             post.Status = request.Status!.Value;
             await _Context.SaveChangesAsync();
 
-            return Ok(MapToResponse(post));
+            return Ok(await MapToResponseAsync(post));
         }
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
@@ -169,6 +171,11 @@ namespace ProjectMatch.Service.Controllers
                 post.Description = request.Description.Trim();
             }
 
+            if (request.ContactEmail != null)
+            {
+                post.ContactEmail = request.ContactEmail.Trim();
+            }
+
             if (request.RemoveApplicationDeadline)
             {
                 post.ApplicationDeadline = null;
@@ -184,8 +191,29 @@ namespace ProjectMatch.Service.Controllers
                 post.ApplicationDeadline = request.ApplicationDeadline;
             }
 
+            await using var tx = await _Context.Database.BeginTransactionAsync();
+
             if (request.Roles != null)
             {
+                // Rolleri kilitle: biz kontenjanı değiştirirken aynı anda yeni üye kabul edilemesin.
+                await _Context.Database.ExecuteSqlAsync(
+                    $"""SELECT 1 FROM "ProjectRoles" WHERE "ProjectPostId" = {id} ORDER BY "Id" FOR UPDATE""");
+
+                var accepted = await CountAcceptedByRoleAsync([id]);
+                foreach (var (roleId, count) in accepted)
+                {
+                    var sent = request.Roles.FirstOrDefault(r => r?.Id == roleId);
+                    if (sent == null)
+                    {
+                        return Conflict("Kabul edilmiş üyesi olan rol silinemez.");
+                    }
+
+                    if (sent.Capacity < count)
+                    {
+                        return Conflict("Kontenjan, kabul edilmiş üye sayısının altına indirilemez.");
+                    }
+                }
+
                 var rolesError = ValidateRoles(request.Roles) ?? ApplyRoles(post, request.Roles);
                 if (rolesError != null)
                 {
@@ -194,8 +222,9 @@ namespace ProjectMatch.Service.Controllers
             }
 
             await _Context.SaveChangesAsync();
+            await tx.CommitAsync();
 
-            return Ok(MapToResponse(post));
+            return Ok(await MapToResponseAsync(post));
         }
         // İlanın rollerini gelen listeyle eşitler. Sorun varsa hata mesajı döner.
         private static string? ApplyRoles(ProjectPost post, List<ProjectRoleRequest> requested)
@@ -238,12 +267,7 @@ namespace ProjectMatch.Service.Controllers
             roles.Any(r => r is null || string.IsNullOrWhiteSpace(r.Title)) ? "Rol adı boş bırakılamaz." : null;
 
         private static string? ValidateDeadline(DateOnly? deadline) =>
-            deadline < TurkeyToday() ? "Son başvuru tarihi geçmişte olamaz." : null;
-
-        private static readonly TimeZoneInfo Turkey = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-
-        private static DateOnly TurkeyToday() =>
-            DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Turkey));
+            deadline < TurkeyClock.Today() ? "Son başvuru tarihi geçmişte olamaz." : null;
 
         private static List<string> CleanSkills(List<string> skills) =>
             skills
@@ -251,7 +275,18 @@ namespace ProjectMatch.Service.Controllers
                 .Select(s => s.Trim())
                 .ToList();
 
-        private static ProjectPostResponse MapToResponse(ProjectPost post) => new()
+        // Rol başına kabul edilen kişi sayısı. Hiç üyesi olmayan rol sözlükte yer almaz.
+        private Task<Dictionary<Guid, int>> CountAcceptedByRoleAsync(List<Guid> postIds) =>
+            _Context.ProjectApplications
+                .Where(a => a.Status == ApplicationStatus.Accepted && postIds.Contains(a.Role!.ProjectPostId))
+                .GroupBy(a => a.ProjectRoleId)
+                .Select(g => new { RoleId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.RoleId, x => x.Count);
+
+        private async Task<ProjectPostResponse> MapToResponseAsync(ProjectPost post) =>
+            MapToResponse(post, await CountAcceptedByRoleAsync([post.Id]));
+
+        private ProjectPostResponse MapToResponse(ProjectPost post, Dictionary<Guid, int> accepted) => new()
         {
             Id = post.Id,
             OwnerUserId = post.OwnerUserId,
@@ -259,14 +294,18 @@ namespace ProjectMatch.Service.Controllers
             Title = post.Title,
             CompetitionOrTopic = post.CompetitionOrTopic,
             Description = post.Description,
+            ContactEmail = post.OwnerUserId == CurrentUserId ? post.ContactEmail : null,
             ApplicationDeadline = post.ApplicationDeadline,
-            AcceptsApplications = post.AcceptsApplications(TurkeyToday()),
+            AcceptsApplications = post.AcceptsApplications(TurkeyClock.Today()),
             Roles = post.Roles.OrderBy(r => r.SortOrder).Select(r => new ProjectRoleResponse
             {
                 Id = r.Id,
                 Title = r.Title,
                 RequiredSkills = r.RequiredSkills,
-                Capacity = r.Capacity
+                Capacity = r.Capacity,
+                AcceptedCount = accepted.GetValueOrDefault(r.Id),
+                AcceptsApplications = post.AcceptsApplications(TurkeyClock.Today())
+                    && accepted.GetValueOrDefault(r.Id) < r.Capacity
             }).ToList(),
             Status = post.Status,
             CreatedAt = post.CreatedAt

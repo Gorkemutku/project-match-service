@@ -9,6 +9,26 @@ public sealed record FoodQrRequestCreatedDto(
     MealQrRequestStatus Status
 );
 
+public sealed record IncomingFoodQrRequestDto(
+    Guid Id,
+    string RequesterName,
+    MealQrRequestStatus Status,
+    DateTimeOffset CreatedAt
+);
+
+// Talep edenin gördüğü talep.
+public sealed record MyFoodQrRequestDto(
+    Guid Id,
+    Guid OfferId,
+    string SellerName,
+    DateOnly MealDate,
+    MealPeriod MealPeriod,
+    string DiningHall,
+    DateTimeOffset ExpiresAt,
+    MealQrRequestStatus Status,
+    MealQrOfferStatus OfferStatus
+);
+
 public sealed record FoodQrTransferredDto(
     Guid OfferId,
     Guid RequestId,

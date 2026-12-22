@@ -19,12 +19,24 @@ public sealed class CreateFoodQrOfferRequest
 public sealed record FoodQrOfferListItemDto(
     Guid Id,
     Guid SellerUserId,
+    string SellerName,
     DateOnly MealDate,
     MealPeriod MealPeriod,
     string DiningHall,
     DateTimeOffset ExpiresAt,
     MealQrOfferStatus Status,
     DateTimeOffset CreatedAt
+);
+
+// İlan sahibinin gördüğü ilan: gelen talepler de içinde.
+public sealed record MyFoodQrOfferDto(
+    Guid Id,
+    DateOnly MealDate,
+    MealPeriod MealPeriod,
+    string DiningHall,
+    DateTimeOffset ExpiresAt,
+    MealQrOfferStatus Status,
+    IReadOnlyList<IncomingFoodQrRequestDto> Requests
 );
 
 public sealed record FoodQrOfferCreatedDto(

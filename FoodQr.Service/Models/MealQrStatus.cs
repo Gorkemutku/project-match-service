@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace FoodQr.Service.Models;
 
+[JsonConverter(typeof(JsonStringEnumConverter<MealQrOfferStatus>))]
 public enum MealQrOfferStatus
 {
     Available,
@@ -9,6 +12,7 @@ public enum MealQrOfferStatus
     Expired
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<MealQrRequestStatus>))]
 public enum MealQrRequestStatus
 {
     Pending,

@@ -7,6 +7,7 @@ public class MealQrRequest
     public MealQrOffer? Offer { get; set; }
 
     public Guid RequesterUserId { get; set; }
+    public string RequesterName { get; set; } = string.Empty; // Talep anında token'dan kopyalanır.
     public MealQrRequestStatus Status { get; set; } = MealQrRequestStatus.Pending;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

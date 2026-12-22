@@ -3,15 +3,18 @@ import { clearSession, getSession, readError } from "./authApi";
 const BASE_URL = import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181";
 
 export type MealPeriod = "Lunch" | "Dinner";
+export type OfferStatus = "Available" | "Transferred" | "Completed" | "Cancelled" | "Expired";
+export type RequestStatus = "Pending" | "Approved" | "Rejected";
 
 export interface FoodQrOfferListItemDto {
     id: string;
     sellerUserId: string;
+    sellerName: string;
     mealDate: string; // YYYY-MM-DD
     mealPeriod: MealPeriod;
     diningHall: string;
     expiresAt: string;
-    status: number | string;
+    status: OfferStatus;
     createdAt: string;
 }
 
@@ -20,14 +23,14 @@ export interface FoodQrOfferCreatedDto {
     sellerUserId: string;
     mealDate: string;
     mealPeriod: MealPeriod;
-    status: number | string;
+    status: OfferStatus;
 }
 
 export interface FoodQrRequestCreatedDto {
     requestId: string;
     offerId: string;
     requesterUserId: string;
-    status: number | string;
+    status: RequestStatus;
 }
 
 export interface FoodQrTransferredDto {
@@ -36,7 +39,29 @@ export interface FoodQrTransferredDto {
     sellerUserId: string;
     buyerUserId: string;
     mealDate: string;
-    offerStatus: number | string;
+    offerStatus: OfferStatus;
+}
+
+export interface MyFoodQrOfferDto {
+    id: string;
+    mealDate: string;
+    mealPeriod: MealPeriod;
+    diningHall: string;
+    expiresAt: string;
+    status: OfferStatus;
+    requests: { id: string; requesterName: string; status: RequestStatus; createdAt: string }[];
+}
+
+export interface MyFoodQrRequestDto {
+    id: string;
+    offerId: string;
+    sellerName: string;
+    mealDate: string;
+    mealPeriod: MealPeriod;
+    diningHall: string;
+    expiresAt: string;
+    status: RequestStatus;
+    offerStatus: OfferStatus;
 }
 
 // Tüm FoodQr istekleri buradan geçer: token'ı ekler, 401'de oturumu kapatır.
@@ -52,7 +77,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         throw new Error("Oturumunuz sona erdi, tekrar giriş yapın.");
     }
     if (!res.ok) throw new Error(await readError(res));
-    return res.json();
+    // 204 No Content: işlem başarılı, gövde yok.
+    return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export function listFoodQrOffers(mealDate?: string): Promise<FoodQrOfferListItemDto[]> {
@@ -78,4 +104,24 @@ export function createFoodQrRequest(offerId: string): Promise<FoodQrRequestCreat
 
 export function approveFoodQrRequest(requestId: string): Promise<FoodQrTransferredDto> {
     return request(`/requests/${encodeURIComponent(requestId)}/approve`, { method: "POST" });
+}
+
+export function listMyFoodQrOffers(): Promise<MyFoodQrOfferDto[]> {
+    return request("/mine");
+}
+
+export function listMyFoodQrRequests(): Promise<MyFoodQrRequestDto[]> {
+    return request("/my-requests");
+}
+
+export function rejectFoodQrRequest(requestId: string): Promise<void> {
+    return request(`/requests/${encodeURIComponent(requestId)}/reject`, { method: "POST" });
+}
+
+export function withdrawFoodQrRequest(requestId: string): Promise<void> {
+    return request(`/requests/${encodeURIComponent(requestId)}`, { method: "DELETE" });
+}
+
+export function cancelFoodQrOffer(offerId: string): Promise<void> {
+    return request(`/${encodeURIComponent(offerId)}/cancel`, { method: "POST" });
 }

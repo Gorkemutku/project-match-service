@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
+import { getSession } from "../api/authApi";
 import {
     approveFoodQrRequest,
+    cancelFoodQrOffer,
     createFoodQrOffer,
     createFoodQrRequest,
-    type FoodQrOfferListItemDto,
     listFoodQrOffers,
+    listMyFoodQrOffers,
+    listMyFoodQrRequests,
+    rejectFoodQrRequest,
+    withdrawFoodQrRequest,
+    type FoodQrOfferListItemDto,
     type MealPeriod,
+    type MyFoodQrOfferDto,
+    type MyFoodQrRequestDto,
+    type OfferStatus,
+    type RequestStatus,
 } from "../api/foodQrApi";
 
 const PERIOD_LABELS: Record<MealPeriod, string> = {
@@ -13,7 +23,62 @@ const PERIOD_LABELS: Record<MealPeriod, string> = {
     Dinner: "Akşam (16.00–19.00)",
 };
 
+const OFFER_LABELS: Record<OfferStatus, string> = {
+    Available: "Yayında",
+    Transferred: "Devredildi",
+    Completed: "Tamamlandı",
+    Cancelled: "İptal edildi",
+    Expired: "Süresi doldu",
+};
+
+const REQUEST_LABELS: Record<RequestStatus, string> = {
+    Pending: "Bekliyor",
+    Approved: "Onaylandı",
+    Rejected: "Reddedildi",
+};
+
+interface Lists {
+    offers: FoodQrOfferListItemDto[];
+    myOffers: MyFoodQrOfferDto[];
+    myRequests: MyFoodQrRequestDto[];
+}
+
+// Üç liste birbirini beklemez, aynı anda istenir.
+async function loadLists(): Promise<Lists> {
+    const [offers, myOffers, myRequests] = await Promise.all([
+        listFoodQrOffers(),
+        listMyFoodQrOffers(),
+        listMyFoodQrRequests(),
+    ]);
+    return { offers, myOffers, myRequests };
+}
+
+function errorText(err: unknown) {
+    return err instanceof Error ? err.message : "İşlem başarısız.";
+}
+
+function mealText(meal: { mealDate: string; mealPeriod: MealPeriod; diningHall: string }) {
+    const [year, month, day] = meal.mealDate.split("-");
+    return `${day}.${month}.${year} — ${PERIOD_LABELS[meal.mealPeriod]} — ${meal.diningHall}`;
+}
+
+function isOpen(status: OfferStatus, expiresAt: string) {
+    return status === "Available" && new Date(expiresAt).getTime() > Date.now();
+}
+
+function offerLabel(offer: MyFoodQrOfferDto) {
+    if (offer.status === "Available" && !isOpen(offer.status, offer.expiresAt)) return OFFER_LABELS.Expired;
+    return OFFER_LABELS[offer.status];
+}
+
+function requestLabel(request: MyFoodQrRequestDto) {
+    if (request.status === "Pending" && !isOpen(request.offerStatus, request.expiresAt)) return "İlan kapandı";
+    return REQUEST_LABELS[request.status];
+}
+
 export function FoodQrPage() {
+    const userId = getSession()?.userId;
+
     const [mealDate, setMealDate] = useState(() => {
         const d = new Date();
         d.setDate(d.getDate() + 1);
@@ -22,88 +87,63 @@ export function FoodQrPage() {
     const [mealPeriod, setMealPeriod] = useState<MealPeriod>("Lunch");
     const [qrImage, setQrImage] = useState<File | null>(null);
 
-    const [offers, setOffers] = useState<FoodQrOfferListItemDto[]>([]);
-    const [offerId, setOfferId] = useState("");
-    const [requestId, setRequestId] = useState("");
+    const [lists, setLists] = useState<Lists>({ offers: [], myOffers: [], myRequests: [] });
+    const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
-    async function refreshOffers() {
-        try {
-            const data = await listFoodQrOffers();
-            setOffers(data);
-            if (!offerId && data.length > 0) {
-                setOfferId(data[0].id);
-            }
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "İlanlar alınamadı.");
-        }
-    }
-
     useEffect(() => {
-        refreshOffers();
+        loadLists().then(setLists, (err) => setError(errorText(err)));
     }, []);
 
-    async function handleCreate(e: React.FormEvent) {
+    // Bütün butonlar buradan geçer: işlemi yap, sonucu göster, listeleri yenile.
+    async function run(action: () => Promise<unknown>, successMessage: string) {
+        setBusy(true);
+        setMessage("");
+        setError("");
+
+        try {
+            await action();
+            setMessage(successMessage);
+        } catch (err) {
+            setError(errorText(err));
+        }
+
+        try {
+            setLists(await loadLists());
+        } catch (err) {
+            setError(errorText(err));
+        }
+        setBusy(false);
+    }
+
+    function handleCreate(e: React.FormEvent) {
         e.preventDefault();
-        setError("");
-        setMessage("");
         if (!qrImage) return setError("Önce QR görseli seç.");
-
-        try {
-            const created = await createFoodQrOffer({ mealDate, mealPeriod, qrImage });
-            setOfferId(created.id);
-            setMessage(`İlan açıldı: ${created.id}`);
-            await refreshOffers();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "İlan açılamadı.");
-        }
+        run(() => createFoodQrOffer({ mealDate, mealPeriod, qrImage }), "İlan yayınlandı.");
     }
 
-    async function handleRequest() {
-        setError("");
-        setMessage("");
-        if (!offerId) return setError("Offer ID yok.");
-
-        try {
-            const createdReq = await createFoodQrRequest(offerId);
-            setRequestId(createdReq.requestId);
-            setMessage(`Talep oluşturuldu: ${createdReq.requestId}`);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Talep gönderilemedi.");
-        }
+    function handleApprove(requestId: string, requesterName: string) {
+        if (!window.confirm(`Yemeğin ${requesterName} adlı kişiye devredilsin mi? Bu işlem geri alınamaz.`)) return;
+        run(() => approveFoodQrRequest(requestId), `Yemek ${requesterName} adlı kişiye devredildi.`);
     }
 
-    async function handleApprove() {
-        setError("");
-        setMessage("");
-        if (!requestId) return setError("Request ID yok.");
-
-        try {
-            const transferred = await approveFoodQrRequest(requestId);
-            setMessage(
-                `Onaylandı — OfferStatus: ${transferred.offerStatus}, BuyerUserId: ${transferred.buyerUserId}`
-            );
-            await refreshOffers();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Onay başarısız.");
-        }
+    function handleCancel(offerId: string) {
+        if (!window.confirm("İlan iptal edilsin mi? Bekleyen talepler reddedilir.")) return;
+        run(() => cancelFoodQrOffer(offerId), "İlan iptal edildi.");
     }
 
     return (
         <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 20 }}>
             <h1>CampusBite — Yemek QR Devri</h1>
 
+            {message && <p style={{ color: "green" }}>{message}</p>}
+            {error && <p style={{ color: "crimson" }}>{error}</p>}
+
             <form onSubmit={handleCreate} style={{ display: "grid", gap: 10 }}>
-                <input
-                    type="date"
-                    value={mealDate}
-                    onChange={(e) => setMealDate(e.target.value)}
-                />
-                <select
-                    value={mealPeriod}
-                    onChange={(e) => setMealPeriod(e.target.value as MealPeriod)}
-                >
+                <h2>İlan ver</h2>
+                <input type="date" value={mealDate} onChange={(e) => setMealDate(e.target.value)} />
+                <select value={mealPeriod} onChange={(e) => setMealPeriod(e.target.value as MealPeriod)}>
                     <option value="Lunch">{PERIOD_LABELS.Lunch}</option>
                     <option value="Dinner">{PERIOD_LABELS.Dinner}</option>
                 </select>
@@ -112,48 +152,99 @@ export function FoodQrPage() {
                     accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                     onChange={(e) => setQrImage(e.target.files?.[0] ?? null)}
                 />
-                <button type="submit">1. İlanı Yayınla</button>
+                <button type="submit" disabled={busy}>
+                    İlanı yayınla
+                </button>
             </form>
 
-            <div style={{ display: "grid", gap: 10 }}>
-                <input
-                    placeholder="Offer ID"
-                    value={offerId}
-                    onChange={(e) => setOfferId(e.target.value)}
-                />
-                <button type="button" onClick={handleRequest}>
-                    2. Talep Gönder
-                </button>
-            </div>
-
-            <div style={{ display: "grid", gap: 10 }}>
-                <input
-                    placeholder="Request ID"
-                    value={requestId}
-                    onChange={(e) => setRequestId(e.target.value)}
-                />
-                <button type="button" onClick={handleApprove}>
-                    3. Onayla (RabbitMQ Tetikler)
-                </button>
-            </div>
+            <button type="button" disabled={busy} onClick={() => run(async () => {}, "")}>
+                Listeleri yenile
+            </button>
 
             <section>
-                <h2>Aktif İlanlar ({offers.length})</h2>
+                <h2>Aktif ilanlar ({lists.offers.length})</h2>
                 <ul>
-                    {offers.map((o) => (
+                    {lists.offers.map((o) => (
                         <li key={o.id}>
-                            <strong>{o.id}</strong> — {o.mealDate} — {PERIOD_LABELS[o.mealPeriod]} —{" "}
-                            {o.diningHall} — Durum: {String(o.status)}{" "}
-                            <button type="button" onClick={() => setOfferId(o.id)}>
-                                Seç
-                            </button>
+                            {mealText(o)} — {o.sellerName}{" "}
+                            {o.sellerUserId === userId ? (
+                                <em>(senin ilanın)</em>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => run(() => createFoodQrRequest(o.id), "Talebin gönderildi.")}
+                                >
+                                    Talep et
+                                </button>
+                            )}
                         </li>
                     ))}
                 </ul>
             </section>
 
-            {message && <p style={{ color: "green" }}>{message}</p>}
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <section>
+                <h2>İlanlarım ({lists.myOffers.length})</h2>
+                <ul>
+                    {lists.myOffers.map((o) => (
+                        <li key={o.id}>
+                            {mealText(o)} — <strong>{offerLabel(o)}</strong>{" "}
+                            {isOpen(o.status, o.expiresAt) && (
+                                <button type="button" disabled={busy} onClick={() => handleCancel(o.id)}>
+                                    İlanı iptal et
+                                </button>
+                            )}
+                            <ul>
+                                {o.requests.map((r) => (
+                                    <li key={r.id}>
+                                        {r.requesterName} — {REQUEST_LABELS[r.status]}{" "}
+                                        {r.status === "Pending" && isOpen(o.status, o.expiresAt) && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    disabled={busy}
+                                                    onClick={() => handleApprove(r.id, r.requesterName)}
+                                                >
+                                                    Onayla
+                                                </button>{" "}
+                                                <button
+                                                    type="button"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        run(() => rejectFoodQrRequest(r.id), "Talep reddedildi.")
+                                                    }
+                                                >
+                                                    Reddet
+                                                </button>
+                                            </>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+
+            <section>
+                <h2>Taleplerim ({lists.myRequests.length})</h2>
+                <ul>
+                    {lists.myRequests.map((r) => (
+                        <li key={r.id}>
+                            {mealText(r)} — {r.sellerName} — <strong>{requestLabel(r)}</strong>{" "}
+                            {r.status === "Pending" && (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => run(() => withdrawFoodQrRequest(r.id), "Talebin geri çekildi.")}
+                                >
+                                    Geri çek
+                                </button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </section>
         </div>
     );
 }

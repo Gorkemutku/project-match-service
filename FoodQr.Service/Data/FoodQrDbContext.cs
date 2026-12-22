@@ -16,11 +16,15 @@ public class FoodQrDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
 
+            entity.Property(x => x.SellerName).HasMaxLength(100).IsRequired();
             entity.Property(x => x.DiningHall).HasMaxLength(120).IsRequired();
             entity.Property(x => x.QrStorageKey).HasMaxLength(260).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
 
             entity.Property(x => x.MealPeriod).HasConversion<string>().HasMaxLength(16);
+
+            // PostgreSQL'in her satırda tuttuğu sürüm (xmin): biz okuduktan sonra satır değiştiyse kayıt reddedilir.
+            entity.Property<uint>("Version").IsRowVersion();
 
             entity.HasIndex(x => new { x.MealDate, x.BuyerUserId })
                 .IsUnique()
@@ -40,6 +44,9 @@ public class FoodQrDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+
+            entity.Property(x => x.RequesterName).HasMaxLength(100).IsRequired();
+            entity.Property<uint>("Version").IsRowVersion();
 
             entity.HasOne(x => x.Offer)
                 .WithMany(x => x.Requests)

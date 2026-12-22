@@ -24,6 +24,9 @@ public sealed class FoodQrController(
 
     // İmzası doğrulanmış token'dan okunur; istemci bu değeri değiştiremez.
     private Guid CurrentUserId => Guid.Parse(User.FindFirst("sub")!.Value);
+    private string CurrentUserName => User.FindFirst("name")!.Value;
+
+    private const string ChangedMessage = "Kayıt az önce değişti. Listeyi yenileyip tekrar deneyin.";
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<FoodQrOfferListItemDto>>> GetOffers(
@@ -45,12 +48,62 @@ public sealed class FoodQrController(
             .Select(o => new FoodQrOfferListItemDto(
                 o.Id,
                 o.SellerUserId,
+                o.SellerName,
                 o.MealDate,
                 o.MealPeriod,
                 o.DiningHall,
                 o.ExpiresAt,
                 o.Status,
                 o.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("mine")]
+    public async Task<ActionResult<IReadOnlyList<MyFoodQrOfferDto>>> GetMyOffers(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId;
+
+        var items = await dbContext.MealQrOffers
+            .AsNoTracking()
+            .Where(o => o.SellerUserId == userId)
+            .OrderByDescending(o => o.CreatedAt)
+            .Select(o => new MyFoodQrOfferDto(
+                o.Id,
+                o.MealDate,
+                o.MealPeriod,
+                o.DiningHall,
+                o.ExpiresAt,
+                o.Status,
+                o.Requests
+                    .OrderBy(r => r.CreatedAt)
+                    .Select(r => new IncomingFoodQrRequestDto(r.Id, r.RequesterName, r.Status, r.CreatedAt))
+                    .ToList()))
+            .ToListAsync(cancellationToken);
+
+        return Ok(items);
+    }
+
+    [HttpGet("my-requests")]
+    public async Task<ActionResult<IReadOnlyList<MyFoodQrRequestDto>>> GetMyRequests(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId;
+
+        var items = await dbContext.MealQrRequests
+            .AsNoTracking()
+            .Where(r => r.RequesterUserId == userId)
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new MyFoodQrRequestDto(
+                r.Id,
+                r.OfferId,
+                r.Offer!.SellerName,
+                r.Offer.MealDate,
+                r.Offer.MealPeriod,
+                r.Offer.DiningHall,
+                r.Offer.ExpiresAt,
+                r.Status,
+                r.Offer.Status))
             .ToListAsync(cancellationToken);
 
         return Ok(items);
@@ -123,7 +176,9 @@ public sealed class FoodQrController(
                 r.Offer != null &&
                 r.Offer.MealDate == request.MealDate &&
                 (r.Status == MealQrRequestStatus.Approved ||
-                 (r.Status == MealQrRequestStatus.Pending && r.Offer.ExpiresAt > now)),
+                 (r.Status == MealQrRequestStatus.Pending &&
+                  r.Offer.Status == MealQrOfferStatus.Available &&
+                  r.Offer.ExpiresAt > now)),
                 cancellationToken);
 
         if (hasBuyerRequestOnDate)
@@ -146,6 +201,7 @@ public sealed class FoodQrController(
         {
             Id = Guid.NewGuid(),
             SellerUserId = userId,
+            SellerName = CurrentUserName,
             MealDate = request.MealDate,
             MealPeriod = mealPeriod,
             OfferedOn = today,
@@ -235,7 +291,9 @@ public sealed class FoodQrController(
                 r.Offer != null &&
                 r.Offer.MealDate == offer.MealDate &&
                 (r.Status == MealQrRequestStatus.Approved ||
-                 (r.Status == MealQrRequestStatus.Pending && r.Offer.ExpiresAt > now)),
+                 (r.Status == MealQrRequestStatus.Pending &&
+                  r.Offer.Status == MealQrOfferStatus.Available &&
+                  r.Offer.ExpiresAt > now)),
                 cancellationToken);
 
         if (hasSameDayRequest)
@@ -248,6 +306,7 @@ public sealed class FoodQrController(
             Id = Guid.NewGuid(),
             OfferId = offer.Id,
             RequesterUserId = userId,
+            RequesterName = CurrentUserName,
             Status = MealQrRequestStatus.Pending,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -323,6 +382,11 @@ public sealed class FoodQrController(
             await dbContext.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return Conflict(ChangedMessage);
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             await tx.RollbackAsync(cancellationToken);
@@ -346,5 +410,101 @@ public sealed class FoodQrController(
             BuyerUserId: qrRequest.RequesterUserId,
             MealDate: offer.MealDate,
             OfferStatus: offer.Status));
+    }
+
+    [HttpPost("requests/{requestId:guid}/reject")]
+    public async Task<IActionResult> RejectRequest(Guid requestId, CancellationToken cancellationToken)
+    {
+        var qrRequest = await dbContext.MealQrRequests
+            .Include(r => r.Offer)
+            .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+
+        if (qrRequest?.Offer is null)
+        {
+            return NotFound("Talep bulunamadı.");
+        }
+
+        if (qrRequest.Offer.SellerUserId != CurrentUserId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "Bu talebi yalnızca ilan sahibi reddedebilir.");
+        }
+
+        if (qrRequest.Status != MealQrRequestStatus.Pending)
+        {
+            return Conflict("Yalnızca bekleyen talep reddedilebilir.");
+        }
+
+        qrRequest.Status = MealQrRequestStatus.Rejected;
+        return await SaveOrConflictAsync(cancellationToken);
+    }
+
+    [HttpDelete("requests/{requestId:guid}")]
+    public async Task<IActionResult> WithdrawRequest(Guid requestId, CancellationToken cancellationToken)
+    {
+        var qrRequest = await dbContext.MealQrRequests
+            .FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
+
+        if (qrRequest is null)
+        {
+            return NotFound("Talep bulunamadı.");
+        }
+
+        if (qrRequest.RequesterUserId != CurrentUserId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "Yalnızca kendi talebinizi geri çekebilirsiniz.");
+        }
+
+        if (qrRequest.Status != MealQrRequestStatus.Pending)
+        {
+            return Conflict("Yalnızca bekleyen talep geri çekilebilir.");
+        }
+
+        dbContext.MealQrRequests.Remove(qrRequest);
+        return await SaveOrConflictAsync(cancellationToken);
+    }
+
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> CancelOffer(Guid id, CancellationToken cancellationToken)
+    {
+        var offer = await dbContext.MealQrOffers
+            .Include(o => o.Requests)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+        if (offer is null)
+        {
+            return NotFound("İlan bulunamadı.");
+        }
+
+        if (offer.SellerUserId != CurrentUserId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "Yalnızca kendi ilanınızı iptal edebilirsiniz.");
+        }
+
+        if (offer.Status != MealQrOfferStatus.Available || offer.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            return Conflict("Devredilmiş, iptal edilmiş veya süresi geçmiş ilan iptal edilemez.");
+        }
+
+        offer.Status = MealQrOfferStatus.Cancelled;
+        foreach (var pending in offer.Requests.Where(r => r.Status == MealQrRequestStatus.Pending))
+        {
+            pending.Status = MealQrRequestStatus.Rejected;
+        }
+
+        return await SaveOrConflictAsync(cancellationToken);
+    }
+
+    // Okuduğumuz satırı bu arada başka bir istek değiştirdiyse üzerine yazmak yerine 409 döner.
+    private async Task<IActionResult> SaveOrConflictAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(ChangedMessage);
+        }
     }
 }

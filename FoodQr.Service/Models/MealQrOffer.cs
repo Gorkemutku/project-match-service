@@ -4,6 +4,7 @@ public class MealQrOffer
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid SellerUserId { get; set; }
+    public string SellerName { get; set; } = string.Empty; // İlan anında token'dan kopyalanır.
     public Guid? BuyerUserId { get; set; }
 
     public DateOnly MealDate { get; set; }

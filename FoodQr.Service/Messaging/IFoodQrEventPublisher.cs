@@ -1,10 +1,10 @@
-using FoodQr.Service.Contracts;
-
 namespace FoodQr.Service.Messaging;
 
 public interface IFoodQrEventPublisher
 {
+    // RabbitMQ mesajı aldığını onaylamadan dönmez; ulaşamazsa hata fırlatır.
     Task PublishMealQrTransferredAsync(
-        MealQrTransferredEvent evt,
+        Guid messageId,
+        string payload,
         CancellationToken cancellationToken = default);
 }

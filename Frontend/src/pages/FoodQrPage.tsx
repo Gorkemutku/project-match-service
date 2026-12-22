@@ -150,7 +150,8 @@ export function FoodQrPage() {
     const [mealDate, setMealDate] = useState(() => {
         const d = new Date();
         d.setDate(d.getDate() + 1);
-        return d.toISOString().slice(0, 10);
+        // sv-SE biçimi YYYY-MM-DD verir; toISOString UTC'ye çevirdiği için gece yanlış gün döndürüyordu.
+        return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
     });
     const [mealPeriod, setMealPeriod] = useState<MealPeriod>("Lunch");
     const [qrImage, setQrImage] = useState<File | null>(null);

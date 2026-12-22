@@ -1,6 +1,6 @@
+using System.Text.Json;
 using FoodQr.Service.Contracts;
 using FoodQr.Service.Data;
-using FoodQr.Service.Messaging;
 using FoodQr.Service.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,8 +14,7 @@ namespace FoodQr.Service.Controllers;
 [Route("api/food-qr")]
 public sealed class FoodQrController(
     FoodQrDbContext dbContext,
-    IWebHostEnvironment environment,
-    IFoodQrEventPublisher eventPublisher) : ControllerBase
+    IWebHostEnvironment environment) : ControllerBase
 {
     private static readonly HashSet<string> AllowedExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".webp" };
@@ -442,6 +441,23 @@ public sealed class FoodQrController(
             other.Status = MealQrRequestStatus.Rejected;
         }
 
+        // Mesaj devirle aynı transaction'da kaydedilir: ya ikisi birden olur ya hiçbiri.
+        // RabbitMQ'ya OutboxDispatcher gönderir.
+        var now = DateTimeOffset.UtcNow;
+        var transferredEvent = new MealQrTransferredEvent(
+            OfferId: offer.Id,
+            SellerUserId: offer.SellerUserId,
+            BuyerUserId: qrRequest.RequesterUserId,
+            MealDate: offer.MealDate,
+            DiningHall: offer.DiningHall,
+            TransferredAt: now);
+
+        dbContext.OutboxMessages.Add(new OutboxMessage
+        {
+            Payload = JsonSerializer.Serialize(transferredEvent),
+            CreatedAt = now
+        });
+
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -457,16 +473,6 @@ public sealed class FoodQrController(
             await tx.RollbackAsync(cancellationToken);
             return Conflict("Günde 1 öğün kuralı nedeniyle transfer tamamlanamadı.");
         }
-
-        var transferredEvent = new MealQrTransferredEvent(
-            OfferId: offer.Id,
-            SellerUserId: offer.SellerUserId,
-            BuyerUserId: qrRequest.RequesterUserId,
-            MealDate: offer.MealDate,
-            DiningHall: offer.DiningHall,
-            TransferredAt: DateTimeOffset.UtcNow);
-
-        await eventPublisher.PublishMealQrTransferredAsync(transferredEvent, cancellationToken);
 
         return Ok(new FoodQrTransferredDto(
             OfferId: offer.Id,

@@ -12,6 +12,7 @@ builder.Services.AddDbContext<FoodQrDbContext>(options =>
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
 builder.Services.AddSingleton<IFoodQrEventPublisher, RabbitMqFoodQrEventPublisher>();
+builder.Services.AddHostedService<OutboxDispatcher>();
 builder.Services.AddHostedService<MealQrTransferredConsumer>();
 const string FrontendCorsPolicy = "CampusBiteFrontend";
 

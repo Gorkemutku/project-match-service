@@ -30,6 +30,27 @@ public sealed class MealQrTransferredConsumer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // İlk bağlantı kurulana kadar dene. Sonraki kopmalarda RabbitMQ.Client kendisi yeniden bağlanır.
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await StartConsumingAsync(stoppingToken);
+                break;
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                _logger.LogWarning("[CONSUMER] RabbitMQ'ya bağlanılamadı, tekrar denenecek: {Error}", ex.Message);
+                if (_connection is not null) await _connection.DisposeAsync();
+                _connection = null;
+                _channel = null;
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            }
+        }
+    }
+
+    private async Task StartConsumingAsync(CancellationToken stoppingToken)
+    {
         var factory = new ConnectionFactory
         {
             HostName = _configuration["RabbitMq:HostName"] ?? "localhost",
@@ -80,13 +101,12 @@ public sealed class MealQrTransferredConsumer : BackgroundService
         };
 
         await _channel.BasicConsumeAsync(QueueName, autoAck: false, consumer: consumer, cancellationToken: stoppingToken);
-        await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (_channel is not null) await _channel.CloseAsync(cancellationToken);
-        if (_connection is not null) await _connection.CloseAsync(cancellationToken);
+        if (_channel is { IsOpen: true }) await _channel.CloseAsync(cancellationToken);
+        if (_connection is { IsOpen: true }) await _connection.CloseAsync(cancellationToken);
         await base.StopAsync(cancellationToken);
     }
 }

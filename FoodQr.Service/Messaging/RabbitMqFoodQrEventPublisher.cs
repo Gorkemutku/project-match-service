@@ -1,6 +1,4 @@
 using System.Text;
-using System.Text.Json;
-using FoodQr.Service.Contracts;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 
@@ -22,7 +20,8 @@ public sealed class RabbitMqFoodQrEventPublisher(
     private readonly RabbitMqOptions _options = options.Value;
 
     public async Task PublishMealQrTransferredAsync(
-        MealQrTransferredEvent evt,
+        Guid messageId,
+        string payload,
         CancellationToken cancellationToken = default)
     {
         var factory = new ConnectionFactory
@@ -34,7 +33,12 @@ public sealed class RabbitMqFoodQrEventPublisher(
         };
 
         await using var connection = await factory.CreateConnectionAsync(cancellationToken);
-        await using var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(
+            // BasicPublishAsync, RabbitMQ "aldım" diyene kadar beklesin.
+            new CreateChannelOptions(
+                publisherConfirmationsEnabled: true,
+                publisherConfirmationTrackingEnabled: true),
+            cancellationToken);
 
         await channel.ExchangeDeclareAsync(
             exchange: _options.ExchangeName,
@@ -43,18 +47,18 @@ public sealed class RabbitMqFoodQrEventPublisher(
             autoDelete: false,
             cancellationToken: cancellationToken);
 
-        var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(evt));
+        var body = Encoding.UTF8.GetBytes(payload);
         var props = new BasicProperties
         {
             Persistent = true,
             ContentType = "application/json",
-            MessageId = Guid.NewGuid().ToString()
+            MessageId = messageId.ToString()
         };
 
         await channel.BasicPublishAsync(
             exchange: _options.ExchangeName,
             routingKey: _options.RoutingKey,
-            mandatory: false,
+            mandatory: true, // Mesajı alacak kuyruk yoksa sessizce silinmesin, hata versin.
             basicProperties: props,
             body: body,
             cancellationToken: cancellationToken);

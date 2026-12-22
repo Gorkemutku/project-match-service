@@ -10,6 +10,7 @@ public class FoodQrDbContext : DbContext
     public DbSet<MealQrOffer> MealQrOffers => Set<MealQrOffer>();
     public DbSet<MealQrRequest> MealQrRequests => Set<MealQrRequest>();
     public DbSet<MealQrComplaint> MealQrComplaints => Set<MealQrComplaint>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,6 +72,15 @@ public class FoodQrDbContext : DbContext
             entity.HasIndex(x => x.OfferId).IsUnique();
             // Satıcının şikayet sayısı her listelemede sorulduğu için.
             entity.HasIndex(x => x.SellerUserId);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Payload).IsRequired();
+
+            // Yalnızca bekleyenleri içerir; tablo büyüse de sorgu hızlı kalır.
+            entity.HasIndex(x => x.CreatedAt).HasFilter("\"SentAt\" IS NULL");
         });
     }
 }

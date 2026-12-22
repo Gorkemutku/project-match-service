@@ -1,7 +1,11 @@
-﻿namespace ProjectMatch.Service.Contracts
+﻿using System.ComponentModel.DataAnnotations;
+using ProjectMatch.Service.Models;
+
+namespace ProjectMatch.Service.Contracts
 {
     public class UpdateProjectPostStatusRequest
     {
-        public string Status { get; set; } = string.Empty;
+        [Required, EnumDataType(typeof(ProjectPostStatus))]
+        public ProjectPostStatus? Status { get; set; }
     }
 }

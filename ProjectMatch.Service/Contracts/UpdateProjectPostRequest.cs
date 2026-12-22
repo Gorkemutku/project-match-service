@@ -2,9 +2,10 @@
 {
     public class UpdateProjectPostRequest
     {
-        public string? Title { get; set; }=string.Empty;
-        public string? CompetitionOrTopic { get; set; } = string.Empty;
-        public string? Description { get; set; } = string.Empty;
-        public List<string>? RequiredSkills { get; set; }=new();
+        // null = "bu alan gönderilmedi, dokunma". Varsayılan değer verilirse gönderilmeyen alan silinir.
+        public string? Title { get; set; }
+        public string? CompetitionOrTopic { get; set; }
+        public string? Description { get; set; }
+        public List<string>? RequiredSkills { get; set; }
     }
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ProjectMatch.Service.Contracts;
@@ -10,6 +10,7 @@ namespace ProjectMatch.Service.Controllers
 {
     
     [ApiController]
+    [Authorize]
     [Route("api/projects-posts")]
     public class ProjectPostController : ControllerBase
     {
@@ -18,6 +19,11 @@ namespace ProjectMatch.Service.Controllers
         {
             _Context = context;
         }
+
+        // İmzası doğrulanmış token'dan okunur; istemci bu değerleri değiştiremez.
+        private Guid CurrentUserId => Guid.Parse(User.FindFirst("sub")!.Value);
+        private string CurrentUserName => User.FindFirst("name")!.Value;
+
         [HttpPost]
         public async Task<ActionResult<ProjectPostResponse>> Create([FromBody] CreateProjectPostRequest request)
         {
@@ -29,12 +35,13 @@ namespace ProjectMatch.Service.Controllers
             var post = new ProjectPost
             {
                 Id = Guid.NewGuid(),
-                OwnerUserId = request.OwnerUserId,
+                OwnerUserId = CurrentUserId,
+                OwnerName = CurrentUserName,
                 Title = request.Title.Trim(),
                 CompetitionOrTopic = request.CompetitionOrTopic.Trim(),
                 Description = request.Description.Trim(),
-                RequiredSkills = request.RequiredSkills,
-                Status = "OPEN",
+                RequiredSkills = CleanSkills(request.RequiredSkills),
+                Status = ProjectPostStatus.Open,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -48,7 +55,7 @@ namespace ProjectMatch.Service.Controllers
         public async Task<ActionResult<List<ProjectPostResponse>>> GetAll()
         {
             var Posts= await _Context.ProjectPosts
-                .AsTracking()
+                .AsNoTracking()
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
             var response = Posts.Select(MapToResponse).ToList();
@@ -58,7 +65,7 @@ namespace ProjectMatch.Service.Controllers
         public async Task<ActionResult<ProjectPostResponse>> GetById(Guid id)
         {
             var post = await _Context.ProjectPosts
-                .AsTracking()
+                .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == id);
             if (post == null)
             {
@@ -69,11 +76,6 @@ namespace ProjectMatch.Service.Controllers
         [HttpPatch("{id:guid}/status")]
         public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateProjectPostStatusRequest request)
         {
-            if (!TryGetCurrentUser(out var currentUserId, out var isAdmin))
-            {
-                return Unauthorized();
-            }
-
             var post = await _Context.ProjectPosts
                 .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -82,12 +84,12 @@ namespace ProjectMatch.Service.Controllers
                 return NotFound();
             }
 
-            if (!CanManagePost(post, currentUserId, isAdmin))
+            if (post.OwnerUserId != CurrentUserId)
             {
                 return Forbid();
             }
 
-            post.Status = request.Status;
+            post.Status = request.Status!.Value;
             await _Context.SaveChangesAsync();
 
             return Ok(MapToResponse(post));
@@ -95,11 +97,6 @@ namespace ProjectMatch.Service.Controllers
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            if (!TryGetCurrentUser(out var currentUserId, out var isAdmin))
-            {
-                return Unauthorized();
-            }
-
             var post = await _Context.ProjectPosts
                 .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -108,7 +105,7 @@ namespace ProjectMatch.Service.Controllers
                 return NotFound();
             }
 
-            if (!CanManagePost(post, currentUserId, isAdmin))
+            if (post.OwnerUserId != CurrentUserId)
             {
                 return Forbid();
             }
@@ -121,11 +118,6 @@ namespace ProjectMatch.Service.Controllers
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateProjectPostRequest request)
         {
-            if (!TryGetCurrentUser(out var currentUserId, out var isAdmin))
-            {
-                return Unauthorized();
-            }
-
             var post = await _Context.ProjectPosts
                 .FirstOrDefaultAsync(x => x.Id == id);
 
@@ -134,13 +126,18 @@ namespace ProjectMatch.Service.Controllers
                 return NotFound();
             }
 
-            if (!CanManagePost(post, currentUserId, isAdmin))
+            if (post.OwnerUserId != CurrentUserId)
             {
                 return Forbid();
             }
 
             if (request.Title != null)
             {
+                if (string.IsNullOrWhiteSpace(request.Title))
+                {
+                    return BadRequest("Title alanı boş bırakılamaz.");
+                }
+
                 post.Title = request.Title.Trim();
             }
 
@@ -156,41 +153,24 @@ namespace ProjectMatch.Service.Controllers
 
             if (request.RequiredSkills != null)
             {
-                post.RequiredSkills = request.RequiredSkills
-                    .Select(s => s.Trim())
-                    .Where(s => !string.IsNullOrWhiteSpace(s))
-                    .ToList();
+                post.RequiredSkills = CleanSkills(request.RequiredSkills);
             }
 
             await _Context.SaveChangesAsync();
 
             return Ok(MapToResponse(post));
         }
-        private bool TryGetCurrentUser(out Guid userId, out bool isAdmin)
-        {
-            userId = Guid.Empty;
-            isAdmin = false;
+        private static List<string> CleanSkills(List<string> skills) =>
+            skills
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToList();
 
-            var userIdHeader = Request.Headers["X-User-Id"].FirstOrDefault();
-            if (string.IsNullOrWhiteSpace(userIdHeader) || !Guid.TryParse(userIdHeader, out userId))
-            {
-                return false;
-            }
-
-            var roleHeader = Request.Headers["X-User-Role"].FirstOrDefault();
-            isAdmin = string.Equals(roleHeader?.Trim(), "Admin", StringComparison.OrdinalIgnoreCase);
-
-            return true;
-        }
-
-        private static bool CanManagePost(ProjectPost post, Guid currentUserId, bool isAdmin)
-        {
-            return isAdmin || post.OwnerUserId == currentUserId;
-        }
         private static ProjectPostResponse MapToResponse(ProjectPost post) => new()
         {
             Id = post.Id,
             OwnerUserId = post.OwnerUserId,
+            OwnerName = post.OwnerName,
             Title = post.Title,
             CompetitionOrTopic = post.CompetitionOrTopic,
             Description = post.Description,

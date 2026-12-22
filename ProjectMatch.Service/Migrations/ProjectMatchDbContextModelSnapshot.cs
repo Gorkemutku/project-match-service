@@ -29,6 +29,9 @@ namespace ProjectMatch.Service.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("ApplicationDeadline")
+                        .HasColumnType("date");
+
                     b.Property<string>("CompetitionOrTopic")
                         .IsRequired()
                         .HasColumnType("text");
@@ -48,10 +51,6 @@ namespace ProjectMatch.Service.Migrations
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
 
-                    b.PrimitiveCollection<List<string>>("RequiredSkills")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -64,6 +63,50 @@ namespace ProjectMatch.Service.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ProjectPosts");
+                });
+
+            modelBuilder.Entity("ProjectMatch.Service.Models.ProjectRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Capacity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProjectPostId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<string>>("RequiredSkills")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectPostId");
+
+                    b.ToTable("ProjectRoles");
+                });
+
+            modelBuilder.Entity("ProjectMatch.Service.Models.ProjectRole", b =>
+                {
+                    b.HasOne("ProjectMatch.Service.Models.ProjectPost", null)
+                        .WithMany("Roles")
+                        .HasForeignKey("ProjectPostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ProjectMatch.Service.Models.ProjectPost", b =>
+                {
+                    b.Navigation("Roles");
                 });
 #pragma warning restore 612, 618
         }

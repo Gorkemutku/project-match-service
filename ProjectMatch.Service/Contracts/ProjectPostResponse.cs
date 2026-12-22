@@ -10,7 +10,9 @@ namespace ProjectMatch.Service.Contracts
         public string Title { get; set; } = string.Empty;
         public string CompetitionOrTopic { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
-        public List<string> RequiredSkills { get; set; } = new();
+        public DateOnly? ApplicationDeadline { get; set; }
+        public bool AcceptsApplications { get; set; }
+        public List<ProjectRoleResponse> Roles { get; set; } = new();
         public ProjectPostStatus Status { get; set; }
         public DateTime CreatedAt { get; set; }
     }

@@ -32,6 +32,12 @@ namespace ProjectMatch.Service.Controllers
                 return BadRequest("Title alanı boş bırakılamaz.");
             }
 
+            var error = ValidateRoles(request.Roles) ?? ValidateDeadline(request.ApplicationDeadline);
+            if (error != null)
+            {
+                return BadRequest(error);
+            }
+
             var post = new ProjectPost
             {
                 Id = Guid.NewGuid(),
@@ -40,7 +46,14 @@ namespace ProjectMatch.Service.Controllers
                 Title = request.Title.Trim(),
                 CompetitionOrTopic = request.CompetitionOrTopic.Trim(),
                 Description = request.Description.Trim(),
-                RequiredSkills = CleanSkills(request.RequiredSkills),
+                ApplicationDeadline = request.ApplicationDeadline,
+                Roles = request.Roles.Select((role, index) => new ProjectRole
+                {
+                    Title = role.Title.Trim(),
+                    RequiredSkills = CleanSkills(role.RequiredSkills),
+                    Capacity = role.Capacity,
+                    SortOrder = index
+                }).ToList(),
                 Status = ProjectPostStatus.Open,
                 CreatedAt = DateTime.UtcNow
             };
@@ -56,6 +69,7 @@ namespace ProjectMatch.Service.Controllers
         {
             var Posts= await _Context.ProjectPosts
                 .AsNoTracking()
+                .Include(x => x.Roles)
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
             var response = Posts.Select(MapToResponse).ToList();
@@ -66,6 +80,7 @@ namespace ProjectMatch.Service.Controllers
         {
             var post = await _Context.ProjectPosts
                 .AsNoTracking()
+                .Include(x => x.Roles)
                 .FirstOrDefaultAsync(x => x.Id == id);
             if (post == null)
             {
@@ -77,6 +92,7 @@ namespace ProjectMatch.Service.Controllers
         public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateProjectPostStatusRequest request)
         {
             var post = await _Context.ProjectPosts
+                .Include(x => x.Roles)
                 .FirstOrDefaultAsync(x => x.Id == id);
 
             if (post == null)
@@ -98,6 +114,7 @@ namespace ProjectMatch.Service.Controllers
         public async Task<IActionResult> Delete(Guid id)
         {
             var post = await _Context.ProjectPosts
+                .Include(x => x.Roles)
                 .FirstOrDefaultAsync(x => x.Id == id);
 
             if (post == null)
@@ -119,6 +136,7 @@ namespace ProjectMatch.Service.Controllers
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateProjectPostRequest request)
         {
             var post = await _Context.ProjectPosts
+                .Include(x => x.Roles)
                 .FirstOrDefaultAsync(x => x.Id == id);
 
             if (post == null)
@@ -151,15 +169,82 @@ namespace ProjectMatch.Service.Controllers
                 post.Description = request.Description.Trim();
             }
 
-            if (request.RequiredSkills != null)
+            if (request.RemoveApplicationDeadline)
             {
-                post.RequiredSkills = CleanSkills(request.RequiredSkills);
+                post.ApplicationDeadline = null;
+            }
+            else if (request.ApplicationDeadline != null)
+            {
+                var deadlineError = ValidateDeadline(request.ApplicationDeadline);
+                if (deadlineError != null)
+                {
+                    return BadRequest(deadlineError);
+                }
+
+                post.ApplicationDeadline = request.ApplicationDeadline;
+            }
+
+            if (request.Roles != null)
+            {
+                var rolesError = ValidateRoles(request.Roles) ?? ApplyRoles(post, request.Roles);
+                if (rolesError != null)
+                {
+                    return BadRequest(rolesError);
+                }
             }
 
             await _Context.SaveChangesAsync();
 
             return Ok(MapToResponse(post));
         }
+        // İlanın rollerini gelen listeyle eşitler. Sorun varsa hata mesajı döner.
+        private static string? ApplyRoles(ProjectPost post, List<ProjectRoleRequest> requested)
+        {
+            var existing = post.Roles.ToDictionary(r => r.Id);
+            var sentIds = requested.Where(r => r.Id != null).Select(r => r.Id!.Value).ToList();
+
+            if (sentIds.Distinct().Count() != sentIds.Count || sentIds.Any(id => !existing.ContainsKey(id)))
+            {
+                return "Rol Id'si bu ilana ait değil veya iki kez gönderilmiş.";
+            }
+
+            post.Roles.RemoveAll(r => !sentIds.Contains(r.Id));
+
+            for (var i = 0; i < requested.Count; i++)
+            {
+                var source = requested[i];
+                ProjectRole role;
+
+                if (source.Id != null)
+                {
+                    role = existing[source.Id.Value];
+                }
+                else
+                {
+                    role = new ProjectRole();
+                    post.Roles.Add(role);
+                }
+
+                role.Title = source.Title.Trim();
+                role.RequiredSkills = CleanSkills(source.RequiredSkills);
+                role.Capacity = source.Capacity;
+                role.SortOrder = i;
+            }
+
+            return null;
+        }
+
+        private static string? ValidateRoles(List<ProjectRoleRequest> roles) =>
+            roles.Any(r => r is null || string.IsNullOrWhiteSpace(r.Title)) ? "Rol adı boş bırakılamaz." : null;
+
+        private static string? ValidateDeadline(DateOnly? deadline) =>
+            deadline < TurkeyToday() ? "Son başvuru tarihi geçmişte olamaz." : null;
+
+        private static readonly TimeZoneInfo Turkey = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+        private static DateOnly TurkeyToday() =>
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Turkey));
+
         private static List<string> CleanSkills(List<string> skills) =>
             skills
                 .Where(s => !string.IsNullOrWhiteSpace(s))
@@ -174,7 +259,15 @@ namespace ProjectMatch.Service.Controllers
             Title = post.Title,
             CompetitionOrTopic = post.CompetitionOrTopic,
             Description = post.Description,
-            RequiredSkills = post.RequiredSkills,
+            ApplicationDeadline = post.ApplicationDeadline,
+            AcceptsApplications = post.AcceptsApplications(TurkeyToday()),
+            Roles = post.Roles.OrderBy(r => r.SortOrder).Select(r => new ProjectRoleResponse
+            {
+                Id = r.Id,
+                Title = r.Title,
+                RequiredSkills = r.RequiredSkills,
+                Capacity = r.Capacity
+            }).ToList(),
             Status = post.Status,
             CreatedAt = post.CreatedAt
         };

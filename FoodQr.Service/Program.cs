@@ -1,6 +1,9 @@
+using System.Security.Cryptography;
 using FoodQr.Service.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using FoodQr.Service.Messaging;
+using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -23,6 +26,26 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Identity.Service'in açık anahtarı: token doğrulamaya yeter, token üretmeye yetmez.
+var identityPublicKey = RSA.Create();
+identityPublicKey.ImportFromPem(builder.Configuration["Jwt:PublicKeyPem"]
+    ?? throw new InvalidOperationException("Jwt:PublicKeyPem bulunamadı."));
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false; // "sub" alanının adı değiştirilmesin.
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new RsaSecurityKey(identityPublicKey),
+            ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+            ClockSkew = TimeSpan.FromSeconds(30) // Sunucu saatleri arasındaki küçük fark payı.
+        };
+    });
+
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -37,10 +60,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors(FrontendCorsPolicy);
-app.UseAuthorization();
-app.MapControllers();
-
-app.UseAuthorization();
+app.UseAuthentication(); // Kimsin?
+app.UseAuthorization();  // Buna iznin var mı?
 
 app.MapControllers();
 

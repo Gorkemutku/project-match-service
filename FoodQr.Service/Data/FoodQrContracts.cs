@@ -6,9 +6,6 @@ namespace FoodQr.Service.Contracts;
 public sealed class CreateFoodQrOfferRequest
 {
     [Required]
-    public Guid SellerUserId { get; set; }
-
-    [Required]
     public DateOnly MealDate { get; set; }
 
     // Nullable: alan hiç gönderilmezse sessizce Lunch olmasın, 400 dönsün.

@@ -2,6 +2,7 @@ using FoodQr.Service.Contracts;
 using FoodQr.Service.Data;
 using FoodQr.Service.Messaging;
 using FoodQr.Service.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -9,6 +10,7 @@ using Npgsql;
 namespace FoodQr.Service.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/food-qr")]
 public sealed class FoodQrController(
     FoodQrDbContext dbContext,
@@ -19,6 +21,9 @@ public sealed class FoodQrController(
         new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".webp" };
 
     private const long MaxFileSizeBytes = 5 * 1024 * 1024;
+
+    // İmzası doğrulanmış token'dan okunur; istemci bu değeri değiştiremez.
+    private Guid CurrentUserId => Guid.Parse(User.FindFirst("sub")!.Value);
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<FoodQrOfferListItemDto>>> GetOffers(
@@ -57,6 +62,8 @@ public sealed class FoodQrController(
         [FromForm] CreateFoodQrOfferRequest request,
         CancellationToken cancellationToken)
     {
+        var userId = CurrentUserId;
+
         if (request.QrImage is null || request.QrImage.Length == 0)
         {
             return BadRequest("QR ekran görüntüsü zorunludur.");
@@ -85,7 +92,7 @@ public sealed class FoodQrController(
         var today = MealSchedule.TurkeyDate(now);
         var hasOfferedToday = await dbContext.MealQrOffers
             .AnyAsync(o =>
-                o.SellerUserId == request.SellerUserId &&
+                o.SellerUserId == userId &&
                 o.OfferedOn == today &&
                 o.Status != MealQrOfferStatus.Cancelled,
                 cancellationToken);
@@ -98,7 +105,7 @@ public sealed class FoodQrController(
         // Günde 1 öğün kuralı: satıcının o gün aktif/transfer/tamamlanmış ilanı var mı?
         var hasSellerMealOnDate = await dbContext.MealQrOffers
             .AnyAsync(o =>
-                o.SellerUserId == request.SellerUserId &&
+                o.SellerUserId == userId &&
                 o.MealDate == request.MealDate &&
                 o.Status != MealQrOfferStatus.Cancelled &&
                 o.Status != MealQrOfferStatus.Expired,
@@ -112,7 +119,7 @@ public sealed class FoodQrController(
         // Aynı gün alıcı olarak bekleyen/onaylı talebi varsa da çakışmayı engelle
         var hasBuyerRequestOnDate = await dbContext.MealQrRequests
             .AnyAsync(r =>
-                r.RequesterUserId == request.SellerUserId &&
+                r.RequesterUserId == userId &&
                 r.Offer != null &&
                 r.Offer.MealDate == request.MealDate &&
                 (r.Status == MealQrRequestStatus.Approved ||
@@ -138,7 +145,7 @@ public sealed class FoodQrController(
         var offer = new MealQrOffer
         {
             Id = Guid.NewGuid(),
-            SellerUserId = request.SellerUserId,
+            SellerUserId = userId,
             MealDate = request.MealDate,
             MealPeriod = mealPeriod,
             OfferedOn = today,
@@ -172,9 +179,10 @@ public sealed class FoodQrController(
     [HttpPost("{id:guid}/requests")]
     public async Task<ActionResult<FoodQrRequestCreatedDto>> CreateRequest(
         Guid id,
-        [FromBody] CreateFoodQrRequestDto request,
         CancellationToken cancellationToken)
     {
+        var userId = CurrentUserId;
+
         var offer = await dbContext.MealQrOffers
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
@@ -194,13 +202,13 @@ public sealed class FoodQrController(
             return Conflict("Bu öğünün saati geçti.");
         }
 
-        if (offer.SellerUserId == request.RequesterUserId)
+        if (offer.SellerUserId == userId)
         {
             return BadRequest("Kendi açtığınız ilana talep gönderemezsiniz.");
         }
 
         var hasExistingRequest = await dbContext.MealQrRequests
-            .AnyAsync(r => r.OfferId == id && r.RequesterUserId == request.RequesterUserId, cancellationToken);
+            .AnyAsync(r => r.OfferId == id && r.RequesterUserId == userId, cancellationToken);
 
         if (hasExistingRequest)
         {
@@ -211,7 +219,7 @@ public sealed class FoodQrController(
         var hasSameDayMeal = await dbContext.MealQrOffers
             .AnyAsync(o =>
                 o.MealDate == offer.MealDate &&
-                (o.SellerUserId == request.RequesterUserId || o.BuyerUserId == request.RequesterUserId) &&
+                (o.SellerUserId == userId || o.BuyerUserId == userId) &&
                 o.Status != MealQrOfferStatus.Cancelled &&
                 o.Status != MealQrOfferStatus.Expired,
                 cancellationToken);
@@ -223,7 +231,7 @@ public sealed class FoodQrController(
 
         var hasSameDayRequest = await dbContext.MealQrRequests
             .AnyAsync(r =>
-                r.RequesterUserId == request.RequesterUserId &&
+                r.RequesterUserId == userId &&
                 r.Offer != null &&
                 r.Offer.MealDate == offer.MealDate &&
                 (r.Status == MealQrRequestStatus.Approved ||
@@ -239,7 +247,7 @@ public sealed class FoodQrController(
         {
             Id = Guid.NewGuid(),
             OfferId = offer.Id,
-            RequesterUserId = request.RequesterUserId,
+            RequesterUserId = userId,
             Status = MealQrRequestStatus.Pending,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -265,9 +273,10 @@ public sealed class FoodQrController(
     [HttpPost("requests/{requestId:guid}/approve")]
     public async Task<ActionResult<FoodQrTransferredDto>> ApproveRequest(
         Guid requestId,
-        [FromBody] ApproveFoodQrRequestDto request,
         CancellationToken cancellationToken)
     {
+        var userId = CurrentUserId;
+
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var qrRequest = await dbContext.MealQrRequests
@@ -281,7 +290,7 @@ public sealed class FoodQrController(
 
         var offer = qrRequest.Offer;
 
-        if (offer.SellerUserId != request.SellerUserId)
+        if (offer.SellerUserId != userId)
         {
             return StatusCode(StatusCodes.Status403Forbidden, "Bu talebi yalnızca ilan sahibi onaylayabilir.");
         }

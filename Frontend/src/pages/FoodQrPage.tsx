@@ -14,8 +14,6 @@ const PERIOD_LABELS: Record<MealPeriod, string> = {
 };
 
 export function FoodQrPage() {
-    const [sellerUserId, setSellerUserId] = useState<string>(crypto.randomUUID());
-    const [requesterUserId, setRequesterUserId] = useState<string>(crypto.randomUUID());
     const [mealDate, setMealDate] = useState(() => {
         const d = new Date();
         d.setDate(d.getDate() + 1);
@@ -53,7 +51,7 @@ export function FoodQrPage() {
         if (!qrImage) return setError("Önce QR görseli seç.");
 
         try {
-            const created = await createFoodQrOffer({ sellerUserId, mealDate, mealPeriod, qrImage });
+            const created = await createFoodQrOffer({ mealDate, mealPeriod, qrImage });
             setOfferId(created.id);
             setMessage(`İlan açıldı: ${created.id}`);
             await refreshOffers();
@@ -68,7 +66,7 @@ export function FoodQrPage() {
         if (!offerId) return setError("Offer ID yok.");
 
         try {
-            const createdReq = await createFoodQrRequest(offerId, requesterUserId);
+            const createdReq = await createFoodQrRequest(offerId);
             setRequestId(createdReq.requestId);
             setMessage(`Talep oluşturuldu: ${createdReq.requestId}`);
         } catch (err) {
@@ -82,7 +80,7 @@ export function FoodQrPage() {
         if (!requestId) return setError("Request ID yok.");
 
         try {
-            const transferred = await approveFoodQrRequest(requestId, sellerUserId);
+            const transferred = await approveFoodQrRequest(requestId);
             setMessage(
                 `Onaylandı — OfferStatus: ${transferred.offerStatus}, BuyerUserId: ${transferred.buyerUserId}`
             );
@@ -97,11 +95,6 @@ export function FoodQrPage() {
             <h1>CampusBite — Yemek QR Devri</h1>
 
             <form onSubmit={handleCreate} style={{ display: "grid", gap: 10 }}>
-                <input
-                    value={sellerUserId}
-                    onChange={(e) => setSellerUserId(e.target.value)}
-                    placeholder="SellerUserId"
-                />
                 <input
                     type="date"
                     value={mealDate}
@@ -127,11 +120,6 @@ export function FoodQrPage() {
                     placeholder="Offer ID"
                     value={offerId}
                     onChange={(e) => setOfferId(e.target.value)}
-                />
-                <input
-                    value={requesterUserId}
-                    onChange={(e) => setRequesterUserId(e.target.value)}
-                    placeholder="RequesterUserId"
                 />
                 <button type="button" onClick={handleRequest}>
                     2. Talep Gönder

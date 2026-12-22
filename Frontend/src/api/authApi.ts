@@ -1,0 +1,65 @@
+const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? "http://localhost:5101";
+const STORAGE_KEY = "campusbite.session";
+
+export interface Session {
+    accessToken: string;
+    expiresAt: string;
+    userId: string;
+    email: string;
+    fullName: string;
+}
+
+// --- Oturum: token tarayıcı sekmesinde saklanır, sekme kapanınca silinir. ---
+
+export function getSession(): Session | null {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+
+    const session = JSON.parse(raw) as Session;
+    return new Date(session.expiresAt).getTime() > Date.now() ? session : null;
+}
+
+export function clearSession() {
+    sessionStorage.removeItem(STORAGE_KEY);
+    // App bu olayı dinler ve giriş ekranına döner.
+    window.dispatchEvent(new Event("campusbite:logout"));
+}
+
+// --- Identity.Service istekleri ---
+
+export function login(params: { email: string; password: string }): Promise<Session> {
+    return authenticate("login", params);
+}
+
+export function register(params: {
+    email: string;
+    fullName: string;
+    password: string;
+}): Promise<Session> {
+    return authenticate("register", params);
+}
+
+async function authenticate(path: "login" | "register", body: object): Promise<Session> {
+    const res = await fetch(`${IDENTITY_URL}/api/auth/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await readError(res));
+
+    const session = (await res.json()) as Session;
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    return session;
+}
+
+// API bazen düz metin, doğrulama hatalarında ise { errors: { Alan: ["mesaj"] } } döndürür.
+export async function readError(res: Response): Promise<string> {
+    const text = await res.text();
+    try {
+        const problem = JSON.parse(text) as { title?: string; errors?: Record<string, string[]> };
+        if (problem.errors) return Object.values(problem.errors).flat().join(" ");
+        return problem.title ?? text;
+    } catch {
+        return text || `İstek başarısız (${res.status}).`;
+    }
+}

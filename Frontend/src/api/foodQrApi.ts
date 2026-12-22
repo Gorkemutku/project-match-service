@@ -1,3 +1,5 @@
+import { clearSession, getSession, readError } from "./authApi";
+
 const BASE_URL = import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181";
 
 export type MealPeriod = "Lunch" | "Dinner";
@@ -37,61 +39,43 @@ export interface FoodQrTransferredDto {
     offerStatus: number | string;
 }
 
-export async function listFoodQrOffers(mealDate?: string): Promise<FoodQrOfferListItemDto[]> {
-    const url = mealDate
-        ? `${BASE_URL}/api/food-qr?mealDate=${encodeURIComponent(mealDate)}`
-        : `${BASE_URL}/api/food-qr`;
+// Tüm FoodQr istekleri buradan geçer: token'ı ekler, 401'de oturumu kapatır.
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers = new Headers(init.headers);
+    const session = getSession();
+    if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
 
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(await res.text());
+    const res = await fetch(`${BASE_URL}/api/food-qr${path}`, { ...init, headers });
+
+    if (res.status === 401) {
+        clearSession();
+        throw new Error("Oturumunuz sona erdi, tekrar giriş yapın.");
+    }
+    if (!res.ok) throw new Error(await readError(res));
     return res.json();
 }
 
-export async function createFoodQrOffer(params: {
-    sellerUserId: string;
+export function listFoodQrOffers(mealDate?: string): Promise<FoodQrOfferListItemDto[]> {
+    return request(mealDate ? `?mealDate=${encodeURIComponent(mealDate)}` : "");
+}
+
+export function createFoodQrOffer(params: {
     mealDate: string;
     mealPeriod: MealPeriod;
     qrImage: File;
 }): Promise<FoodQrOfferCreatedDto> {
     const formData = new FormData();
-    formData.append("SellerUserId", params.sellerUserId);
     formData.append("MealDate", params.mealDate);
     formData.append("MealPeriod", params.mealPeriod);
     formData.append("QrImage", params.qrImage);
 
-    const res = await fetch(`${BASE_URL}/api/food-qr`, {
-        method: "POST",
-        body: formData,
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
+    return request("", { method: "POST", body: formData });
 }
 
-export async function createFoodQrRequest(
-    offerId: string,
-    requesterUserId: string
-): Promise<FoodQrRequestCreatedDto> {
-    const res = await fetch(`${BASE_URL}/api/food-qr/${offerId}/requests`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requesterUserId }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
+export function createFoodQrRequest(offerId: string): Promise<FoodQrRequestCreatedDto> {
+    return request(`/${encodeURIComponent(offerId)}/requests`, { method: "POST" });
 }
 
-export async function approveFoodQrRequest(
-    requestId: string,
-    sellerUserId: string
-): Promise<FoodQrTransferredDto> {
-    const res = await fetch(
-        `${BASE_URL}/api/food-qr/requests/${requestId}/approve`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sellerUserId }),
-        }
-    );
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
+export function approveFoodQrRequest(requestId: string): Promise<FoodQrTransferredDto> {
+    return request(`/requests/${encodeURIComponent(requestId)}/approve`, { method: "POST" });
 }

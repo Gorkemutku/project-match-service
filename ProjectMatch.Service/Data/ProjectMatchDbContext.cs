@@ -10,6 +10,7 @@ namespace ProjectMatch.Service.Data
         public DbSet<ProjectPost> ProjectPosts => Set<ProjectPost>();
         public DbSet<ProjectRole> ProjectRoles => Set<ProjectRole>();
         public DbSet<ProjectApplication> ProjectApplications => Set<ProjectApplication>();
+        public DbSet<StudentProfile> StudentProfiles => Set<StudentProfile>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -31,6 +32,15 @@ namespace ProjectMatch.Service.Data
                 // Id'yi biz üretiyoruz; EF yeni rolü "zaten var" sanıp güncellemeye çalışmasın.
                 entity.Property(x => x.Id).ValueGeneratedNever();
                 entity.Property(x => x.Title).HasMaxLength(100).IsRequired();
+            });
+
+            modelBuilder.Entity<StudentProfile>(entity =>
+            {
+                entity.HasKey(x => x.UserId);
+                entity.Property(x => x.UserId).ValueGeneratedNever(); // Kimliği Identity.Service verir.
+                entity.Property(x => x.FullName).HasMaxLength(100).IsRequired();
+                entity.Property(x => x.Department).HasMaxLength(100).IsRequired();
+                entity.Property(x => x.About).HasMaxLength(1000).IsRequired();
             });
 
             modelBuilder.Entity<ProjectApplication>(entity =>

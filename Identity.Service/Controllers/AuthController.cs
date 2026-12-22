@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Identity.Service.Contracts;
 using Identity.Service.Data;
 using Identity.Service.Models;
@@ -43,6 +44,13 @@ public sealed class AuthController(
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         dbContext.Users.Add(user);
+
+        // Duyuru, kullanıcıyla aynı anda kaydedilir; RabbitMQ'ya OutboxDispatcher gönderir.
+        dbContext.OutboxMessages.Add(new OutboxMessage
+        {
+            Payload = JsonSerializer.Serialize(new UserRegisteredEvent(user.Id, user.FullName, user.CreatedAt)),
+            CreatedAt = user.CreatedAt
+        });
 
         try
         {

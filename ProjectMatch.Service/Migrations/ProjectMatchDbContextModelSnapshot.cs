@@ -153,6 +153,35 @@ namespace ProjectMatch.Service.Migrations
                     b.ToTable("ProjectRoles");
                 });
 
+            modelBuilder.Entity("ProjectMatch.Service.Models.StudentProfile", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("About")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.PrimitiveCollection<List<string>>("Skills")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("StudentProfiles");
+                });
+
             modelBuilder.Entity("ProjectMatch.Service.Models.ProjectApplication", b =>
                 {
                     b.HasOne("ProjectMatch.Service.Models.ProjectRole", "Role")

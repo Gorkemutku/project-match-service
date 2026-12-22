@@ -1,4 +1,5 @@
 using Identity.Service.Data;
+using Identity.Service.Messaging;
 using Identity.Service.Models;
 using Identity.Service.Security;
 using Microsoft.AspNetCore.Identity;
@@ -11,6 +12,8 @@ builder.Services.AddDbContext<AppIdentityDbContext>(options =>
 
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<RabbitMqEventPublisher>();
+builder.Services.AddHostedService<OutboxDispatcher>();
 
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy

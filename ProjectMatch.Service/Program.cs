@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ProjectMatch.Service.Data;
+using ProjectMatch.Service.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,6 +32,8 @@ builder.Services
             ClockSkew = TimeSpan.FromSeconds(30)
         };
     });
+
+builder.Services.AddHostedService<UserRegisteredConsumer>();
 
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy

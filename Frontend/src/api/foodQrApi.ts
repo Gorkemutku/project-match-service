@@ -1,9 +1,14 @@
 const BASE_URL = import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181";
 
+export type MealPeriod = "Lunch" | "Dinner";
+
 export interface FoodQrOfferListItemDto {
     id: string;
     sellerUserId: string;
     mealDate: string; // YYYY-MM-DD
+    mealPeriod: MealPeriod;
+    diningHall: string;
+    expiresAt: string;
     status: number | string;
     createdAt: string;
 }
@@ -12,6 +17,7 @@ export interface FoodQrOfferCreatedDto {
     id: string;
     sellerUserId: string;
     mealDate: string;
+    mealPeriod: MealPeriod;
     status: number | string;
 }
 
@@ -44,11 +50,13 @@ export async function listFoodQrOffers(mealDate?: string): Promise<FoodQrOfferLi
 export async function createFoodQrOffer(params: {
     sellerUserId: string;
     mealDate: string;
+    mealPeriod: MealPeriod;
     qrImage: File;
 }): Promise<FoodQrOfferCreatedDto> {
     const formData = new FormData();
     formData.append("SellerUserId", params.sellerUserId);
     formData.append("MealDate", params.mealDate);
+    formData.append("MealPeriod", params.mealPeriod);
     formData.append("QrImage", params.qrImage);
 
     const res = await fetch(`${BASE_URL}/api/food-qr`, {

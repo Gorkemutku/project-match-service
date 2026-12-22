@@ -7,6 +7,8 @@ public class MealQrOffer
     public Guid? BuyerUserId { get; set; }
 
     public DateOnly MealDate { get; set; }
+    public MealPeriod MealPeriod { get; set; }
+    public DateOnly OfferedOn { get; set; } // İlanın açıldığı gün (Türkiye takvimi)
     public string DiningHall { get; set; } = string.Empty;
     public string QrStorageKey { get; set; } = string.Empty;
 

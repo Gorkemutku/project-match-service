@@ -25,9 +25,10 @@ public sealed class FoodQrController(
         [FromQuery] DateOnly? mealDate,
         CancellationToken cancellationToken)
     {
+        var now = DateTimeOffset.UtcNow;
         var query = dbContext.MealQrOffers
             .AsNoTracking()
-            .Where(o => o.Status == MealQrOfferStatus.Available);
+            .Where(o => o.Status == MealQrOfferStatus.Available && o.ExpiresAt > now);
 
         if (mealDate.HasValue)
         {
@@ -40,6 +41,9 @@ public sealed class FoodQrController(
                 o.Id,
                 o.SellerUserId,
                 o.MealDate,
+                o.MealPeriod,
+                o.DiningHall,
+                o.ExpiresAt,
                 o.Status,
                 o.CreatedAt))
             .ToListAsync(cancellationToken);
@@ -69,6 +73,28 @@ public sealed class FoodQrController(
             return BadRequest("Yalnızca PNG, JPG, JPEG veya WEBP dosyaları kabul edilir.");
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var mealPeriod = request.MealPeriod!.Value;
+        var expiresAt = MealSchedule.EndsAt(request.MealDate, mealPeriod);
+        if (expiresAt <= now)
+        {
+            return BadRequest("Bu öğünün saati geçmiş, ilan açılamaz.");
+        }
+
+        // İlanın açıldığı gün kuralı: aynı gün ikinci ilan açılamaz (iptal edilen hariç).
+        var today = MealSchedule.TurkeyDate(now);
+        var hasOfferedToday = await dbContext.MealQrOffers
+            .AnyAsync(o =>
+                o.SellerUserId == request.SellerUserId &&
+                o.OfferedOn == today &&
+                o.Status != MealQrOfferStatus.Cancelled,
+                cancellationToken);
+
+        if (hasOfferedToday)
+        {
+            return Conflict("Bugün zaten bir ilan açtınız. Yeni ilanı yarın açabilirsiniz.");
+        }
+
         // Günde 1 öğün kuralı: satıcının o gün aktif/transfer/tamamlanmış ilanı var mı?
         var hasSellerMealOnDate = await dbContext.MealQrOffers
             .AnyAsync(o =>
@@ -89,7 +115,8 @@ public sealed class FoodQrController(
                 r.RequesterUserId == request.SellerUserId &&
                 r.Offer != null &&
                 r.Offer.MealDate == request.MealDate &&
-                r.Status != MealQrRequestStatus.Rejected,
+                (r.Status == MealQrRequestStatus.Approved ||
+                 (r.Status == MealQrRequestStatus.Pending && r.Offer.ExpiresAt > now)),
                 cancellationToken);
 
         if (hasBuyerRequestOnDate)
@@ -113,9 +140,13 @@ public sealed class FoodQrController(
             Id = Guid.NewGuid(),
             SellerUserId = request.SellerUserId,
             MealDate = request.MealDate,
+            MealPeriod = mealPeriod,
+            OfferedOn = today,
+            DiningHall = MealSchedule.DiningHall,
+            ExpiresAt = expiresAt,
             QrStorageKey = storageKey,
             Status = MealQrOfferStatus.Available,
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = now
         };
 
         dbContext.MealQrOffers.Add(offer);
@@ -131,10 +162,10 @@ public sealed class FoodQrController(
                 System.IO.File.Delete(fullPath);
             }
 
-            return Conflict("Günde 1 öğün kuralı nedeniyle bu tarih için kayıt oluşturulamadı.");
+            return Conflict("Günlük ilan veya öğün sınırı nedeniyle kayıt oluşturulamadı.");
         }
 
-        var dto = new FoodQrOfferCreatedDto(offer.Id, offer.SellerUserId, offer.MealDate, offer.Status);
+        var dto = new FoodQrOfferCreatedDto(offer.Id, offer.SellerUserId, offer.MealDate, offer.MealPeriod, offer.Status);
         return CreatedAtAction(nameof(GetOffers), new { mealDate = offer.MealDate }, dto);
     }
 
@@ -155,6 +186,12 @@ public sealed class FoodQrController(
         if (offer.Status != MealQrOfferStatus.Available)
         {
             return Conflict("Bu ilan artık talep almıyor.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (offer.ExpiresAt <= now)
+        {
+            return Conflict("Bu öğünün saati geçti.");
         }
 
         if (offer.SellerUserId == request.RequesterUserId)
@@ -189,7 +226,8 @@ public sealed class FoodQrController(
                 r.RequesterUserId == request.RequesterUserId &&
                 r.Offer != null &&
                 r.Offer.MealDate == offer.MealDate &&
-                r.Status != MealQrRequestStatus.Rejected,
+                (r.Status == MealQrRequestStatus.Approved ||
+                 (r.Status == MealQrRequestStatus.Pending && r.Offer.ExpiresAt > now)),
                 cancellationToken);
 
         if (hasSameDayRequest)
@@ -253,6 +291,11 @@ public sealed class FoodQrController(
             return Conflict("Talep veya ilan onaylanabilir durumda değil.");
         }
 
+        if (offer.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            return Conflict("Bu öğünün saati geçti, devir yapılamaz.");
+        }
+
         qrRequest.Status = MealQrRequestStatus.Approved;
         offer.Status = MealQrOfferStatus.Transferred;
         offer.BuyerUserId = qrRequest.RequesterUserId;
@@ -282,7 +325,7 @@ public sealed class FoodQrController(
             SellerUserId: offer.SellerUserId,
             BuyerUserId: qrRequest.RequesterUserId,
             MealDate: offer.MealDate,
-            DiningHall: "Merkez Yemekhane",
+            DiningHall: offer.DiningHall,
             TransferredAt: DateTimeOffset.UtcNow);
 
         await eventPublisher.PublishMealQrTransferredAsync(transferredEvent, cancellationToken);

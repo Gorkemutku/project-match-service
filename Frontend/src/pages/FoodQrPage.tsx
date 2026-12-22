@@ -5,7 +5,13 @@ import {
     createFoodQrRequest,
     type FoodQrOfferListItemDto,
     listFoodQrOffers,
+    type MealPeriod,
 } from "../api/foodQrApi";
+
+const PERIOD_LABELS: Record<MealPeriod, string> = {
+    Lunch: "Öğle (11.00–14.30)",
+    Dinner: "Akşam (16.00–19.00)",
+};
 
 export function FoodQrPage() {
     const [sellerUserId, setSellerUserId] = useState<string>(crypto.randomUUID());
@@ -15,6 +21,7 @@ export function FoodQrPage() {
         d.setDate(d.getDate() + 1);
         return d.toISOString().slice(0, 10);
     });
+    const [mealPeriod, setMealPeriod] = useState<MealPeriod>("Lunch");
     const [qrImage, setQrImage] = useState<File | null>(null);
 
     const [offers, setOffers] = useState<FoodQrOfferListItemDto[]>([]);
@@ -46,7 +53,7 @@ export function FoodQrPage() {
         if (!qrImage) return setError("Önce QR görseli seç.");
 
         try {
-            const created = await createFoodQrOffer({ sellerUserId, mealDate, qrImage });
+            const created = await createFoodQrOffer({ sellerUserId, mealDate, mealPeriod, qrImage });
             setOfferId(created.id);
             setMessage(`İlan açıldı: ${created.id}`);
             await refreshOffers();
@@ -100,6 +107,13 @@ export function FoodQrPage() {
                     value={mealDate}
                     onChange={(e) => setMealDate(e.target.value)}
                 />
+                <select
+                    value={mealPeriod}
+                    onChange={(e) => setMealPeriod(e.target.value as MealPeriod)}
+                >
+                    <option value="Lunch">{PERIOD_LABELS.Lunch}</option>
+                    <option value="Dinner">{PERIOD_LABELS.Dinner}</option>
+                </select>
                 <input
                     type="file"
                     accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
@@ -140,7 +154,8 @@ export function FoodQrPage() {
                 <ul>
                     {offers.map((o) => (
                         <li key={o.id}>
-                            <strong>{o.id}</strong> — {o.mealDate} — Durum: {String(o.status)}{" "}
+                            <strong>{o.id}</strong> — {o.mealDate} — {PERIOD_LABELS[o.mealPeriod]} —{" "}
+                            {o.diningHall} — Durum: {String(o.status)}{" "}
                             <button type="button" onClick={() => setOfferId(o.id)}>
                                 Seç
                             </button>

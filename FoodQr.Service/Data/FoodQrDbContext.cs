@@ -20,6 +20,8 @@ public class FoodQrDbContext : DbContext
             entity.Property(x => x.QrStorageKey).HasMaxLength(260).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
 
+            entity.Property(x => x.MealPeriod).HasConversion<string>().HasMaxLength(16);
+
             entity.HasIndex(x => new { x.MealDate, x.BuyerUserId })
                 .IsUnique()
                 .HasFilter("\"BuyerUserId\" IS NOT NULL AND \"Status\" IN ('Transferred', 'Completed')");
@@ -27,6 +29,11 @@ public class FoodQrDbContext : DbContext
             entity.HasIndex(x => new { x.MealDate, x.SellerUserId })
                 .IsUnique()
                 .HasFilter("\"Status\" IN ('Available', 'Transferred', 'Completed')");
+
+            // Bir kişi aynı gün yalnızca bir ilan açabilir; iptal edilen ilan sayılmaz.
+            entity.HasIndex(x => new { x.OfferedOn, x.SellerUserId })
+                .IsUnique()
+                .HasFilter("\"Status\" <> 'Cancelled'");
         });
 
         modelBuilder.Entity<MealQrRequest>(entity =>

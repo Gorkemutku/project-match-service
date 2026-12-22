@@ -45,6 +45,14 @@ namespace FoodQr.Service.Migrations
                     b.Property<DateOnly>("MealDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("MealPeriod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly>("OfferedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("QrStorageKey")
                         .IsRequired()
                         .HasMaxLength(260)
@@ -67,6 +75,10 @@ namespace FoodQr.Service.Migrations
                     b.HasIndex("MealDate", "SellerUserId")
                         .IsUnique()
                         .HasFilter("\"Status\" IN ('Available', 'Transferred', 'Completed')");
+
+                    b.HasIndex("OfferedOn", "SellerUserId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" <> 'Cancelled'");
 
                     b.ToTable("MealQrOffers");
                 });

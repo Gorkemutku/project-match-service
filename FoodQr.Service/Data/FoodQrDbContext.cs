@@ -9,6 +9,7 @@ public class FoodQrDbContext : DbContext
 
     public DbSet<MealQrOffer> MealQrOffers => Set<MealQrOffer>();
     public DbSet<MealQrRequest> MealQrRequests => Set<MealQrRequest>();
+    public DbSet<MealQrComplaint> MealQrComplaints => Set<MealQrComplaint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,6 +55,22 @@ public class FoodQrDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(x => new { x.OfferId, x.RequesterUserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<MealQrComplaint>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Reason).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasOne(x => x.Offer)
+                .WithMany()
+                .HasForeignKey(x => x.OfferId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Bir devir için yalnızca bir şikayet.
+            entity.HasIndex(x => x.OfferId).IsUnique();
+            // Satıcının şikayet sayısı her listelemede sorulduğu için.
+            entity.HasIndex(x => x.SellerUserId);
         });
     }
 }

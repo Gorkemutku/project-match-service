@@ -20,11 +20,13 @@ public static class MealSchedule
     public static DateOnly TurkeyDate(DateTimeOffset instant) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Turkey).DateTime);
 
-    // Öğünün bittiği an. PostgreSQL'e UTC yazılması gerektiği için UTC döner.
-    public static DateTimeOffset EndsAt(DateOnly mealDate, MealPeriod period)
-    {
-        var endTime = period == MealPeriod.Lunch ? new TimeOnly(14, 30) : new TimeOnly(19, 0);
-        var utc = TimeZoneInfo.ConvertTimeToUtc(mealDate.ToDateTime(endTime), Turkey);
-        return new DateTimeOffset(utc);
-    }
+    public static DateTimeOffset StartsAt(DateOnly mealDate, MealPeriod period) =>
+        ToUtc(mealDate, period == MealPeriod.Lunch ? new TimeOnly(11, 0) : new TimeOnly(16, 0));
+
+    public static DateTimeOffset EndsAt(DateOnly mealDate, MealPeriod period) =>
+        ToUtc(mealDate, period == MealPeriod.Lunch ? new TimeOnly(14, 30) : new TimeOnly(19, 0));
+
+    // PostgreSQL'e UTC yazılması gerektiği için Türkiye saatini UTC'ye çevirir.
+    private static DateTimeOffset ToUtc(DateOnly date, TimeOnly time) =>
+        new(TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time), Turkey));
 }

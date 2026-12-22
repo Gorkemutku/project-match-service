@@ -3,6 +3,7 @@ import { getSession } from "../api/authApi";
 import {
     approveFoodQrRequest,
     cancelFoodQrOffer,
+    createFoodQrComplaint,
     createFoodQrOffer,
     createFoodQrRequest,
     getFoodQrImage,
@@ -11,6 +12,7 @@ import {
     listMyFoodQrRequests,
     rejectFoodQrRequest,
     withdrawFoodQrRequest,
+    type ComplaintReason,
     type FoodQrOfferListItemDto,
     type MealPeriod,
     type MyFoodQrOfferDto,
@@ -36,6 +38,11 @@ const REQUEST_LABELS: Record<RequestStatus, string> = {
     Pending: "Bekliyor",
     Approved: "Onaylandı",
     Rejected: "Reddedildi",
+};
+
+const COMPLAINT_LABELS: Record<ComplaintReason, string> = {
+    AlreadyUsed: "QR daha önce kullanılmış",
+    InvalidQr: "QR geçersiz ya da sahte",
 };
 
 interface Lists {
@@ -75,6 +82,34 @@ function offerLabel(offer: MyFoodQrOfferDto) {
 function requestLabel(request: MyFoodQrRequestDto) {
     if (request.status === "Pending" && !isOpen(request.offerStatus, request.expiresAt)) return "İlan kapandı";
     return REQUEST_LABELS[request.status];
+}
+
+function SellerTrust({ offer }: { offer: FoodQrOfferListItemDto }) {
+    if (offer.sellerComplaintCount === 0) return null;
+    if (offer.sellerIsUntrusted) {
+        return <strong style={{ color: "crimson" }}>Güvensiz ({offer.sellerComplaintCount} kişi şikayet etti)</strong>;
+    }
+    return <span style={{ color: "darkorange" }}>{offer.sellerComplaintCount} kişi şikayet etti</span>;
+}
+
+function ComplaintForm({ busy, onSubmit }: { busy: boolean; onSubmit: (reason: ComplaintReason) => void }) {
+    const [reason, setReason] = useState<ComplaintReason>("AlreadyUsed");
+
+    return (
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <select
+                aria-label="Şikayet nedeni"
+                value={reason}
+                onChange={(e) => setReason(e.target.value as ComplaintReason)}
+            >
+                <option value="AlreadyUsed">{COMPLAINT_LABELS.AlreadyUsed}</option>
+                <option value="InvalidQr">{COMPLAINT_LABELS.InvalidQr}</option>
+            </select>
+            <button type="button" disabled={busy} onClick={() => onSubmit(reason)}>
+                Şikayet et
+            </button>
+        </div>
+    );
 }
 
 // <img src> token gönderemez; görseli biz indirip tarayıcıya geçici bir adresle veriyoruz.
@@ -171,6 +206,11 @@ export function FoodQrPage() {
         run(() => cancelFoodQrOffer(offerId), "İlan iptal edildi.");
     }
 
+    function handleComplaint(offerId: string, sellerName: string, reason: ComplaintReason) {
+        if (!window.confirm(`${sellerName} şikayet edilsin mi? Şikayet geri alınamaz.`)) return;
+        run(() => createFoodQrComplaint(offerId, reason), "Şikayetin alındı.");
+    }
+
     return (
         <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 20 }}>
             <h1>CampusBite — Yemek QR Devri</h1>
@@ -204,7 +244,7 @@ export function FoodQrPage() {
                 <ul>
                     {lists.offers.map((o) => (
                         <li key={o.id}>
-                            {mealText(o)} — {o.sellerName}{" "}
+                            {mealText(o)} — {o.sellerName} <SellerTrust offer={o} />{" "}
                             {o.sellerUserId === userId ? (
                                 <em>(senin ilanın)</em>
                             ) : (
@@ -289,6 +329,13 @@ export function FoodQrPage() {
                                 </button>
                             )}
                             {r.status === "Approved" && openQrOfferId === r.offerId && <QrImage offerId={r.offerId} />}
+                            {r.hasComplaint && <em> Şikayetin alındı</em>}
+                            {r.canComplain && (
+                                <ComplaintForm
+                                    busy={busy}
+                                    onSubmit={(reason) => handleComplaint(r.offerId, r.sellerName, reason)}
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>

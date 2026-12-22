@@ -4,6 +4,7 @@ const BASE_URL = import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181";
 
 export type MealPeriod = "Lunch" | "Dinner";
 export type OfferStatus = "Available" | "Transferred" | "Completed" | "Cancelled" | "Expired";
+export type ComplaintReason = "AlreadyUsed" | "InvalidQr";
 export type RequestStatus = "Pending" | "Approved" | "Rejected";
 
 export interface FoodQrOfferListItemDto {
@@ -16,6 +17,8 @@ export interface FoodQrOfferListItemDto {
     expiresAt: string;
     status: OfferStatus;
     createdAt: string;
+    sellerComplaintCount: number;
+    sellerIsUntrusted: boolean;
 }
 
 export interface FoodQrOfferCreatedDto {
@@ -62,6 +65,8 @@ export interface MyFoodQrRequestDto {
     expiresAt: string;
     status: RequestStatus;
     offerStatus: OfferStatus;
+    hasComplaint: boolean;
+    canComplain: boolean;
 }
 
 // Tüm FoodQr istekleri buradan geçer: token'ı ekler, 401'de oturumu kapatır.
@@ -131,6 +136,14 @@ export function rejectFoodQrRequest(requestId: string): Promise<void> {
 
 export function withdrawFoodQrRequest(requestId: string): Promise<void> {
     return request(`/requests/${encodeURIComponent(requestId)}`, { method: "DELETE" });
+}
+
+export function createFoodQrComplaint(offerId: string, reason: ComplaintReason): Promise<void> {
+    return request(`/${encodeURIComponent(offerId)}/complaints`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+    });
 }
 
 export function cancelFoodQrOffer(offerId: string): Promise<void> {

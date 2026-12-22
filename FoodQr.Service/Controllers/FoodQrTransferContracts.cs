@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using FoodQr.Service.Models;
 
 namespace FoodQr.Service.Contracts;
@@ -26,8 +27,16 @@ public sealed record MyFoodQrRequestDto(
     string DiningHall,
     DateTimeOffset ExpiresAt,
     MealQrRequestStatus Status,
-    MealQrOfferStatus OfferStatus
+    MealQrOfferStatus OfferStatus,
+    bool HasComplaint,
+    bool CanComplain
 );
+
+public sealed class CreateComplaintRequest
+{
+    [Required, EnumDataType(typeof(ComplaintReason))]
+    public ComplaintReason? Reason { get; set; }
+}
 
 public sealed record FoodQrTransferredDto(
     Guid OfferId,

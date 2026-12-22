@@ -25,8 +25,12 @@ public sealed record FoodQrOfferListItemDto(
     string DiningHall,
     DateTimeOffset ExpiresAt,
     MealQrOfferStatus Status,
-    DateTimeOffset CreatedAt
-);
+    DateTimeOffset CreatedAt,
+    int SellerComplaintCount
+)
+{
+    public bool SellerIsUntrusted => SellerComplaintCount >= MealQrComplaint.UntrustedThreshold;
+}
 
 // İlan sahibinin gördüğü ilan: gelen talepler de içinde.
 public sealed record MyFoodQrOfferDto(

@@ -54,7 +54,12 @@ public sealed class FoodQrController(
                 o.DiningHall,
                 o.ExpiresAt,
                 o.Status,
-                o.CreatedAt))
+                o.CreatedAt,
+                dbContext.MealQrComplaints
+                    .Where(c => c.SellerUserId == o.SellerUserId)
+                    .Select(c => c.ReporterUserId)
+                    .Distinct()
+                    .Count()))
             .ToListAsync(cancellationToken);
 
         return Ok(items);
@@ -94,19 +99,28 @@ public sealed class FoodQrController(
             .AsNoTracking()
             .Where(r => r.RequesterUserId == userId)
             .OrderByDescending(r => r.CreatedAt)
-            .Select(r => new MyFoodQrRequestDto(
-                r.Id,
-                r.OfferId,
-                r.Offer!.SellerName,
-                r.Offer.MealDate,
-                r.Offer.MealPeriod,
-                r.Offer.DiningHall,
-                r.Offer.ExpiresAt,
-                r.Status,
-                r.Offer.Status))
+            .Select(r => new
+            {
+                Request = r,
+                Offer = r.Offer!,
+                HasComplaint = dbContext.MealQrComplaints.Any(c => c.OfferId == r.OfferId && c.ReporterUserId == userId)
+            })
             .ToListAsync(cancellationToken);
 
-        return Ok(items);
+        var now = DateTimeOffset.UtcNow;
+        return Ok(items.Select(x => new MyFoodQrRequestDto(
+            x.Request.Id,
+            x.Offer.Id,
+            x.Offer.SellerName,
+            x.Offer.MealDate,
+            x.Offer.MealPeriod,
+            x.Offer.DiningHall,
+            x.Offer.ExpiresAt,
+            x.Request.Status,
+            x.Offer.Status,
+            x.HasComplaint,
+            CanComplain: x.Offer.BuyerUserId == userId && !x.HasComplaint && IsComplaintWindowOpen(x.Offer, now)))
+            .ToList());
     }
 
     [HttpGet("{id:guid}/qr")]
@@ -177,6 +191,20 @@ public sealed class FoodQrController(
         if (expiresAt <= now)
         {
             return BadRequest("Bu öğünün saati geçmiş, ilan açılamaz.");
+        }
+
+        // Güvensiz satıcı kuralı: yeterince farklı kişi şikayet ettiyse yeni ilan açılamaz.
+        var complainers = await dbContext.MealQrComplaints
+            .Where(c => c.SellerUserId == userId)
+            .Select(c => c.ReporterUserId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        if (complainers >= MealQrComplaint.UntrustedThreshold)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                $"{complainers} farklı kişi sizi şikayet ettiği için yeni ilan açamazsınız.");
         }
 
         // İlanın açıldığı gün kuralı: aynı gün ikinci ilan açılamaz (iptal edilen hariç).
@@ -530,6 +558,59 @@ public sealed class FoodQrController(
 
         return await SaveOrConflictAsync(cancellationToken);
     }
+
+    [HttpPost("{id:guid}/complaints")]
+    public async Task<IActionResult> CreateComplaint(
+        Guid id,
+        [FromBody] CreateComplaintRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId;
+
+        var offer = await dbContext.MealQrOffers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+        if (offer is null)
+        {
+            return NotFound("İlan bulunamadı.");
+        }
+
+        if (offer.BuyerUserId != userId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "Yalnızca yemeği devralan kişi şikayet edebilir.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (!IsComplaintWindowOpen(offer, now))
+        {
+            return Conflict("Şikayet, öğün başladıktan sonra ve bitişinden en geç 24 saat sonra yapılabilir.");
+        }
+
+        dbContext.MealQrComplaints.Add(new MealQrComplaint
+        {
+            OfferId = offer.Id,
+            SellerUserId = offer.SellerUserId,
+            ReporterUserId = userId,
+            Reason = request.Reason!.Value,
+            CreatedAt = now
+        });
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Conflict("Bu devir için zaten şikayette bulundunuz.");
+        }
+
+        return NoContent();
+    }
+
+    private static bool IsComplaintWindowOpen(MealQrOffer offer, DateTimeOffset now) =>
+        now >= MealSchedule.StartsAt(offer.MealDate, offer.MealPeriod) &&
+        now <= offer.ExpiresAt + MealQrComplaint.GracePeriod;
 
     // Dosyalar wwwroot dışında durur; adresi bilen biri doğrudan indiremez.
     private string GetQrFilePath(string storageKey) =>

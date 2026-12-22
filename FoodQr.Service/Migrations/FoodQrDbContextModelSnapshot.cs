@@ -22,6 +22,39 @@ namespace FoodQr.Service.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FoodQr.Service.Models.MealQrComplaint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ReporterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SellerUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId")
+                        .IsUnique();
+
+                    b.HasIndex("SellerUserId");
+
+                    b.ToTable("MealQrComplaints");
+                });
+
             modelBuilder.Entity("FoodQr.Service.Models.MealQrOffer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -131,6 +164,17 @@ namespace FoodQr.Service.Migrations
                         .IsUnique();
 
                     b.ToTable("MealQrRequests");
+                });
+
+            modelBuilder.Entity("FoodQr.Service.Models.MealQrComplaint", b =>
+                {
+                    b.HasOne("FoodQr.Service.Models.MealQrOffer", "Offer")
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Offer");
                 });
 
             modelBuilder.Entity("FoodQr.Service.Models.MealQrRequest", b =>

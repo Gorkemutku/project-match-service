@@ -1,0 +1,58 @@
+# CampusBite — Claude Code Çalışma Rehberi
+
+## Proje Yapısı
+- Solution: `CampusBite.slnx`. Bütün servisler .NET 10 Web API + EF Core 10 + PostgreSQL.
+- `Identity.Service` (port `5101`, veritabanı `campusbite_identity`): kayıt, giriş, JWT üretimi.
+- `FoodQr.Service` (port `5181`, veritabanı `campusbite_foodqr`): yemek QR devri.
+- `ProjectMatch.Service` (port `5291`, veritabanı `project_match_db`): okul içi LinkedIn; ilan, rol, başvuru, profil.
+- `Frontend` (port `5173`): React + Vite + TypeScript.
+- Altyapı (Docker): `campus-postgres`, `campus-rabbitmq` (`guest` / `guest`, portlar `5672` ve `15672`).
+
+Çalıştırma (her biri ayrı terminalde, Docker açıkken):
+`dotnet run --project Identity.Service`, `dotnet run --project FoodQr.Service`, `dotnet run --project ProjectMatch.Service`, `npm run dev --prefix Frontend`
+
+## Mevcut Durum (23.12.2026)
+
+### Kimlik
+- Kayıt yalnızca `@posta.mu.edu.tr` ile. JWT RS256, 60 dakika geçerli.
+- Gizli anahtar user-secrets içinde (`Jwt:PrivateKeyPem`), açık anahtar diğer servislerin `appsettings.json` dosyasında. Yeni bilgisayarda yeni anahtar çifti üretilip açık anahtar iki serviste de güncellenmeli.
+- Kullanıcı kimliği her zaman token'dan (`sub`, `name`) okunur, istek gövdesinden asla alınmaz.
+
+### Yemek QR (backend + ekran tamam)
+- İlan, talep, onay, ret, geri çekme, iptal, QR görüntüleme ve şikayet çalışıyor.
+- Öğle 11.00-14.30, akşam 16.00-19.00 (Türkiye saati). Kişi günde bir ilan açar (iptal edilen sayılmaz), bir gün için tek öğün.
+- 2 farklı kişi şikayet edince satıcı "Güvensiz" olur: yeni ilan açamaz, yemek alabilir. Şikayet öğün başlangıcından bitişinden 24 saat sonrasına kadar, devir başına bir kez.
+
+### Ekip eşleştirme (backend tamam, ekran yok)
+- İlanda 1-10 rol ve isteğe bağlı son başvuru tarihi var. Bir kişi birden çok role başvurabilir.
+- Kişi sayısı yalnızca bilgidir; rolü ilan sahibi elle kapatır/açar. Katı kural ve kilit eklenmeyecek, bu gerçek bir iş değil öğrenci projesi.
+- Sahibi kabul/ret eder, üyeyi çıkarır; üye projeden ayrılabilir.
+- Kişisel iletişim e-postası yalnızca kabulden sonra karşılıklı görünür.
+- Profil: bölüm, yetenekler, hakkında (`/api/profiles/me`, `/api/profiles/{userId}`).
+
+### Servisler arası mesaj (RabbitMQ)
+- Mesajlar önce aynı transaction'da `OutboxMessages` tablosuna yazılır, `OutboxDispatcher` gönderir.
+- `campusbite.identity.events` / `identity.user-registered`: Identity yayınlar, ProjectMatch dinler ve boş profil açar.
+- `campusbite.foodqr.events` / `foodqr.transferred`: FoodQr yayınlar, şimdilik yine FoodQr dinleyip log yazar.
+
+## Sıradaki Adımlar
+1. **B5 (kaldığımız yer, başlanmadı, onay bekliyor):** ProjectMatch ekranları. `react-router-dom` eklenecek ki ilan linki paylaşılabilsin. Token ekleyen kod `foodQrApi.ts` içinden ortak `src/api/http.ts` dosyasına alınacak. Sayfalar: ilanlar ve ilan açma, ilan detayı (başvuru, kabul, ret, çıkarma, rol kapatma), başvurularım, profilim. `foodQrApi.ts` değişeceği için yemek ekranı yeniden test edilecek.
+2. **B6:** İki modülün görünümünü birlikte güzelleştirme.
+
+Bilinen eksikler: e-posta doğrulaması yok, şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok, listeler kendiliğinden yenilenmiyor.
+
+## Kapsam ve Öncelik Sırası
+Şu an **yalnızca iki çekirdek modüle** odaklan:
+1. Yemek QR devri (`FoodQr.Service` + `Frontend`)
+2. Arkadaş / proje ekibi eşleştirme (`ProjectMatch.Service` + `Frontend`)
+
+Kayıp eşya ve diğer modüllere bu iki akış doğrulandıktan sonra geçilecek; şimdilik dokunma.
+
+## Çalışma ve Öğretme Kuralları
+- Kod yazmadan önce ilgili dosyaları incele ve **detaylı, adım adım bir plan** çıkar.
+- Ben onaylamadan toplu değişiklik yapma; her adımı ayrı onaylat.
+- Her adımda hangi dosyaya neden dokunduğunu, veri akışını ve riskleri **öğretici ve kısa** biçimde açıkla.
+- Gereksiz refaktör veya "ileride şöyle yaparız" uzatması yapma; doğrudan çalışan kod yaz.
+- Her adım sonunda build/doğrulama (`dotnet build`, `npm run build` veya ilgili test) ve kısa özet ver.
+- Her adım bitince ayrı commit yap ve `main` dalına push'la. Commit mesajı kısa, düz Türkçe olsun; sabit satır veya imza ekleme.
+- Testleri gerçek veritabanında değil, geçici bir kopyada yap.

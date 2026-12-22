@@ -5,6 +5,7 @@ import {
     cancelFoodQrOffer,
     createFoodQrOffer,
     createFoodQrRequest,
+    getFoodQrImage,
     listFoodQrOffers,
     listMyFoodQrOffers,
     listMyFoodQrRequests,
@@ -76,6 +77,38 @@ function requestLabel(request: MyFoodQrRequestDto) {
     return REQUEST_LABELS[request.status];
 }
 
+// <img src> token gönderemez; görseli biz indirip tarayıcıya geçici bir adresle veriyoruz.
+function QrImage({ offerId }: { offerId: string }) {
+    const [url, setUrl] = useState("");
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let closed = false;
+        let objectUrl = "";
+
+        getFoodQrImage(offerId).then(
+            (blob) => {
+                if (closed) return;
+                objectUrl = URL.createObjectURL(blob);
+                setUrl(objectUrl);
+            },
+            (err) => {
+                if (!closed) setError(errorText(err));
+            }
+        );
+
+        // Bileşen kapanınca geçici adres silinir, görsel bellekte kalmaz.
+        return () => {
+            closed = true;
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [offerId]);
+
+    if (error) return <p style={{ color: "crimson" }}>{error}</p>;
+    if (!url) return <p>QR yükleniyor…</p>;
+    return <img src={url} alt="Yemek QR kodu" style={{ display: "block", maxWidth: 320, marginTop: 8 }} />;
+}
+
 export function FoodQrPage() {
     const userId = getSession()?.userId;
 
@@ -88,6 +121,7 @@ export function FoodQrPage() {
     const [qrImage, setQrImage] = useState<File | null>(null);
 
     const [lists, setLists] = useState<Lists>({ offers: [], myOffers: [], myRequests: [] });
+    const [openQrOfferId, setOpenQrOfferId] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
@@ -115,6 +149,10 @@ export function FoodQrPage() {
             setError(errorText(err));
         }
         setBusy(false);
+    }
+
+    function toggleQr(offerId: string) {
+        setOpenQrOfferId(openQrOfferId === offerId ? null : offerId);
     }
 
     function handleCreate(e: React.FormEvent) {
@@ -189,11 +227,15 @@ export function FoodQrPage() {
                     {lists.myOffers.map((o) => (
                         <li key={o.id}>
                             {mealText(o)} — <strong>{offerLabel(o)}</strong>{" "}
+                            <button type="button" onClick={() => toggleQr(o.id)}>
+                                {openQrOfferId === o.id ? "QR'ı gizle" : "QR'ı göster"}
+                            </button>{" "}
                             {isOpen(o.status, o.expiresAt) && (
                                 <button type="button" disabled={busy} onClick={() => handleCancel(o.id)}>
                                     İlanı iptal et
                                 </button>
                             )}
+                            {openQrOfferId === o.id && <QrImage offerId={o.id} />}
                             <ul>
                                 {o.requests.map((r) => (
                                     <li key={r.id}>
@@ -241,6 +283,12 @@ export function FoodQrPage() {
                                     Geri çek
                                 </button>
                             )}
+                            {r.status === "Approved" && (
+                                <button type="button" onClick={() => toggleQr(r.offerId)}>
+                                    {openQrOfferId === r.offerId ? "QR'ı gizle" : "QR'ı göster"}
+                                </button>
+                            )}
+                            {r.status === "Approved" && openQrOfferId === r.offerId && <QrImage offerId={r.offerId} />}
                         </li>
                     ))}
                 </ul>

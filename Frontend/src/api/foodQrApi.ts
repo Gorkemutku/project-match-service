@@ -65,7 +65,7 @@ export interface MyFoodQrRequestDto {
 }
 
 // Tüm FoodQr istekleri buradan geçer: token'ı ekler, 401'de oturumu kapatır.
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
     const session = getSession();
     if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
@@ -77,6 +77,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
         throw new Error("Oturumunuz sona erdi, tekrar giriş yapın.");
     }
     if (!res.ok) throw new Error(await readError(res));
+    return res;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const res = await send(path, init);
     // 204 No Content: işlem başarılı, gövde yok.
     return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -112,6 +117,12 @@ export function listMyFoodQrOffers(): Promise<MyFoodQrOfferDto[]> {
 
 export function listMyFoodQrRequests(): Promise<MyFoodQrRequestDto[]> {
     return request("/my-requests");
+}
+
+// Görsel JSON değil dosya olduğu için Blob (ham veri) olarak alınır.
+export async function getFoodQrImage(offerId: string): Promise<Blob> {
+    const res = await send(`/${encodeURIComponent(offerId)}/qr`);
+    return res.blob();
 }
 
 export function rejectFoodQrRequest(requestId: string): Promise<void> {

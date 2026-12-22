@@ -109,6 +109,44 @@ public sealed class FoodQrController(
         return Ok(items);
     }
 
+    [HttpGet("{id:guid}/qr")]
+    public async Task<IActionResult> GetQrImage(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId;
+
+        var offer = await dbContext.MealQrOffers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+        if (offer is null)
+        {
+            return NotFound("İlan bulunamadı.");
+        }
+
+        // BuyerUserId yalnızca onay anında dolar; bekleyen veya reddedilen kişi buradan geçemez.
+        if (offer.SellerUserId != userId && offer.BuyerUserId != userId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, "QR görselini yalnızca ilan sahibi ve yemeği devralan kişi görebilir.");
+        }
+
+        var fullPath = GetQrFilePath(offer.QrStorageKey);
+        if (!System.IO.File.Exists(fullPath))
+        {
+            return NotFound("QR görseli bulunamadı.");
+        }
+
+        var contentType = Path.GetExtension(fullPath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+
+        Response.Headers.CacheControl = "no-store"; // Ortak bilgisayarda diskte kopyası kalmasın.
+        Response.Headers.XContentTypeOptions = "nosniff"; // Tarayıcı dosyayı görselden başka bir şey saymasın.
+        return PhysicalFile(fullPath, contentType);
+    }
+
     [HttpPost]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<FoodQrOfferCreatedDto>> CreateOffer(
@@ -187,8 +225,7 @@ public sealed class FoodQrController(
         }
 
         var storageKey = $"qr-private/{request.MealDate:yyyy-MM-dd}/{Guid.NewGuid()}{extension}";
-        var rootPath = environment.ContentRootPath;
-        var fullPath = Path.Combine(rootPath, "App_Data", storageKey.Replace('/', Path.DirectorySeparatorChar));
+        var fullPath = GetQrFilePath(storageKey);
 
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
@@ -493,6 +530,10 @@ public sealed class FoodQrController(
 
         return await SaveOrConflictAsync(cancellationToken);
     }
+
+    // Dosyalar wwwroot dışında durur; adresi bilen biri doğrudan indiremez.
+    private string GetQrFilePath(string storageKey) =>
+        Path.Combine(environment.ContentRootPath, "App_Data", storageKey.Replace('/', Path.DirectorySeparatorChar));
 
     // Okuduğumuz satırı bu arada başka bir istek değiştirdiyse üzerine yazmak yerine 409 döner.
     private async Task<IActionResult> SaveOrConflictAsync(CancellationToken cancellationToken)

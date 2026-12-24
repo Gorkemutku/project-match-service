@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createProject, listProjects } from "../api/projectApi";
+import { Badge, Messages } from "../components/ui";
 import { usePageData } from "../hooks/usePageData";
 import { formatDate, splitSkills } from "../projectText";
 
@@ -58,7 +59,7 @@ function NewProjectForm() {
     }
 
     return (
-        <form onSubmit={handleSubmit} style={{ display: "grid", gap: 10 }}>
+        <form onSubmit={handleSubmit} className="card stack">
             <label>
                 Başlık
                 <input
@@ -67,7 +68,6 @@ function NewProjectForm() {
                     placeholder="Turkcell yarışması için ekip arıyorum"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
@@ -77,7 +77,6 @@ function NewProjectForm() {
                     maxLength={150}
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
@@ -88,7 +87,6 @@ function NewProjectForm() {
                     maxLength={4000}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
@@ -99,17 +97,16 @@ function NewProjectForm() {
                     maxLength={254}
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
-                Son başvuru tarihi (isteğe bağlı){" "}
+                Son başvuru tarihi (isteğe bağlı)
                 <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
             </label>
 
             <h3>Aranan roller</h3>
             {roles.map((role, index) => (
-                <fieldset key={role.key} style={{ display: "grid", gap: 8 }}>
+                <fieldset key={role.key}>
                     <legend>{index + 1}. rol</legend>
                     <input
                         required
@@ -127,7 +124,7 @@ function NewProjectForm() {
                         onChange={(e) => updateRole(role.key, { skills: e.target.value })}
                     />
                     <label>
-                        Kaç kişi:{" "}
+                        Kaç kişi
                         <input
                             type="number"
                             required
@@ -138,19 +135,23 @@ function NewProjectForm() {
                         />
                     </label>
                     {roles.length > 1 && (
-                        <button type="button" onClick={() => setRoles(roles.filter((r) => r.key !== role.key))}>
+                        <button
+                            type="button"
+                            className="danger start"
+                            onClick={() => setRoles(roles.filter((r) => r.key !== role.key))}
+                        >
                             Bu rolü çıkar
                         </button>
                     )}
                 </fieldset>
             ))}
             {roles.length < 10 && (
-                <button type="button" onClick={addRole}>
+                <button type="button" className="start" onClick={addRole}>
                     Rol ekle
                 </button>
             )}
 
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <Messages error={error} />
             <button type="submit" disabled={busy}>
                 İlanı yayınla
             </button>
@@ -163,32 +164,39 @@ export function ProjectsPage() {
     const [showForm, setShowForm] = useState(false);
 
     return (
-        <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 20 }}>
-            <h1>Proje ilanları</h1>
-
-            <button type="button" onClick={() => setShowForm(!showForm)}>
-                {showForm ? "Vazgeç" : "Yeni ilan aç"}
-            </button>
+        <div className="page">
+            <div className="row between">
+                <h1>Proje ilanları</h1>
+                <button type="button" className={showForm ? "" : "primary"} onClick={() => setShowForm(!showForm)}>
+                    {showForm ? "Vazgeç" : "Yeni ilan aç"}
+                </button>
+            </div>
             {showForm && <NewProjectForm />}
 
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <Messages error={error} />
             {!projects && !error && <p>Yükleniyor…</p>}
             {projects?.length === 0 && <p>Henüz ilan yok. İlk ilanı sen aç.</p>}
 
-            <ul>
+            <ul className="list">
                 {projects?.map((project) => (
-                    <li key={project.id} style={{ marginBottom: 12 }}>
-                        <Link to={`/projeler/${project.id}`}>
-                            <strong>{project.title}</strong>
-                        </Link>{" "}
-                        — {project.competitionOrTopic} — {project.ownerName}
-                        {!project.acceptsApplications && <em> (başvuruya kapalı)</em>}
-                        <br />
-                        Aranan:{" "}
-                        {project.roles
-                            .map((role) => (role.isClosed ? `${role.title} (bulundu)` : `${role.title} (${role.capacity})`))
-                            .join(", ")}
-                        {project.applicationDeadline && <> — Son başvuru: {formatDate(project.applicationDeadline)}</>}
+                    <li key={project.id}>
+                        <div className="row between">
+                            <h2>
+                                <Link to={`/projeler/${project.id}`}>{project.title}</Link>
+                            </h2>
+                            {!project.acceptsApplications && <Badge tone="off">Başvuruya kapalı</Badge>}
+                        </div>
+                        <p className="muted">
+                            {project.competitionOrTopic} · {project.ownerName}
+                            {project.applicationDeadline && <> · Son başvuru: {formatDate(project.applicationDeadline)}</>}
+                        </p>
+                        <div className="row">
+                            {project.roles.map((role) => (
+                                <Badge key={role.id} tone={role.isClosed ? "off" : "ok"}>
+                                    {role.isClosed ? `${role.title}: bulundu` : `${role.title}: ${role.capacity} kişi`}
+                                </Badge>
+                            ))}
+                        </div>
                     </li>
                 ))}
             </ul>

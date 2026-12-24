@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getMyProfile, getProfile, updateMyProfile, type Profile } from "../api/projectApi";
+import { Messages, Skills } from "../components/ui";
 import { usePageData } from "../hooks/usePageData";
 import { splitSkills } from "../projectText";
 
@@ -23,7 +24,7 @@ function ProfileForm({
                 e.preventDefault();
                 onSave({ department, skills: splitSkills(skills), about });
             }}
-            style={{ display: "grid", gap: 10 }}
+            className="card stack"
         >
             <label>
                 Bölüm
@@ -34,7 +35,6 @@ function ProfileForm({
                     placeholder="Bilgisayar Mühendisliği, İktisat…"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
@@ -43,7 +43,6 @@ function ProfileForm({
                     placeholder="React, C#, pazar analizi"
                     value={skills}
                     onChange={(e) => setSkills(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <label>
@@ -53,7 +52,6 @@ function ProfileForm({
                     maxLength={1000}
                     value={about}
                     onChange={(e) => setAbout(e.target.value)}
-                    style={{ width: "100%" }}
                 />
             </label>
             <button type="submit" disabled={busy}>
@@ -67,15 +65,14 @@ export function MyProfilePage() {
     const { data: profile, busy, message, error, run } = usePageData(getMyProfile);
 
     return (
-        <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 16 }}>
+        <div className="page">
             <h1>Profilim</h1>
-            {message && <p style={{ color: "green" }}>{message}</p>}
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <Messages message={message} error={error} />
             {!profile && !error && <p>Yükleniyor…</p>}
             {profile && (
                 <>
-                    <p>
-                        <strong>{profile.fullName}</strong> — Başvurduğun ilanların sahipleri bu bilgileri görür.
+                    <p className="muted">
+                        <strong>{profile.fullName}</strong> · Başvurduğun ilanların sahipleri bu bilgileri görür.
                     </p>
                     <ProfileForm
                         profile={profile}
@@ -94,16 +91,20 @@ export function StudentProfilePage() {
     const { data: profile, error } = usePageData(load);
 
     return (
-        <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 12 }}>
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+        <div className="page">
+            <Messages error={error} />
             {!profile && !error && <p>Yükleniyor…</p>}
             {profile && (
-                <>
+                <div className="card stack">
                     <h1>{profile.fullName}</h1>
-                    <p>Bölüm: {profile.department || "Belirtilmemiş"}</p>
-                    <p>Yetenekler: {profile.skills.join(", ") || "Belirtilmemiş"}</p>
-                    <p style={{ whiteSpace: "pre-wrap" }}>{profile.about}</p>
-                </>
+                    <p className="muted">Bölüm: {profile.department || "Belirtilmemiş"}</p>
+                    {profile.skills.length > 0 ? (
+                        <Skills skills={profile.skills} />
+                    ) : (
+                        <p className="muted">Yetenekler: Belirtilmemiş</p>
+                    )}
+                    <p className="user-text">{profile.about}</p>
+                </div>
             )}
         </div>
     );

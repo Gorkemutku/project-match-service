@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { listMyApplications, withdrawOrLeave, type MyApplication } from "../api/projectApi";
+import { Badge, Messages } from "../components/ui";
 import { usePageData } from "../hooks/usePageData";
-import { APPLICATION_LABELS } from "../projectText";
+import { APPLICATION_LABELS, APPLICATION_TONES } from "../projectText";
 
 export function MyApplicationsPage() {
     const { data: applications, busy, message, error, run } = usePageData(listMyApplications);
@@ -13,10 +14,9 @@ export function MyApplicationsPage() {
     }
 
     return (
-        <div style={{ maxWidth: 720, margin: "2rem auto", display: "grid", gap: 16 }}>
+        <div className="page">
             <h1>Başvurularım</h1>
-            {message && <p style={{ color: "green" }}>{message}</p>}
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
+            <Messages message={message} error={error} />
             {!applications && !error && <p>Yükleniyor…</p>}
             {applications?.length === 0 && (
                 <p>
@@ -24,21 +24,27 @@ export function MyApplicationsPage() {
                 </p>
             )}
 
-            <ul>
+            <ul className="list">
                 {applications?.map((a) => (
-                    <li key={a.id} style={{ marginBottom: 12 }}>
-                        <Link to={`/projeler/${a.postId}`}>{a.postTitle}</Link> — {a.roleTitle} — {a.ownerName} —{" "}
-                        <strong>{APPLICATION_LABELS[a.status]}</strong>{" "}
+                    <li key={a.id}>
+                        <div className="row between">
+                            <h2>
+                                <Link to={`/projeler/${a.postId}`}>{a.postTitle}</Link>
+                            </h2>
+                            <Badge tone={APPLICATION_TONES[a.status]}>{APPLICATION_LABELS[a.status]}</Badge>
+                        </div>
+                        <p className="muted">
+                            {a.roleTitle} · {a.ownerName}
+                        </p>
+                        {a.ownerContactEmail && (
+                            <p>
+                                İletişim: <a href={`mailto:${a.ownerContactEmail}`}>{a.ownerContactEmail}</a>
+                            </p>
+                        )}
                         {(a.status === "Pending" || a.status === "Accepted") && (
-                            <button type="button" disabled={busy} onClick={() => handleWithdraw(a)}>
+                            <button type="button" className="start" disabled={busy} onClick={() => handleWithdraw(a)}>
                                 {a.status === "Accepted" ? "Projeden ayrıl" : "Geri çek"}
                             </button>
-                        )}
-                        {a.ownerContactEmail && (
-                            <>
-                                <br />
-                                İletişim: <a href={`mailto:${a.ownerContactEmail}`}>{a.ownerContactEmail}</a>
-                            </>
                         )}
                     </li>
                 ))}

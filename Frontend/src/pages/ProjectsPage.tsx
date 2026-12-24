@@ -3,11 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { createProject, listProjects, type ProjectInput } from "../api/projectApi";
 import { ProjectForm } from "../components/ProjectForm";
 import { Badge, Messages } from "../components/ui";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { usePageData } from "../hooks/usePageData";
 import { formatDate } from "../projectText";
 
 export function ProjectsPage() {
-    const { data: projects, error } = usePageData(listProjects);
+    const { data: projects, error, refresh } = usePageData(listProjects);
+    useAutoRefresh(refresh);
     const [showForm, setShowForm] = useState(false);
     const navigate = useNavigate();
 

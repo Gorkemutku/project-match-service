@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 function errorText(err: unknown) {
     return err instanceof Error ? err.message : "İşlem başarısız.";
@@ -10,28 +10,40 @@ export function usePageData<T>(load: () => Promise<T>) {
     const [data, setData] = useState<T | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+    const [actionError, setActionError] = useState("");
+    const [loadError, setLoadError] = useState(""); // Sonraki başarılı yüklemede kendiliğinden silinir.
+    const lastRequest = useRef(0);
 
-    useEffect(() => {
-        let ignore = false; // Sayfadan çıkıldıysa geç gelen cevabı yok say.
-        load().then(
+    // Yalnızca en son başlatılan yüklemenin cevabı kullanılır; geç gelen eski cevap yeni veriyi ezemez.
+    const refresh = useCallback(() => {
+        const request = ++lastRequest.current;
+        const isLatest = () => request === lastRequest.current;
+
+        return load().then(
             (loaded) => {
-                if (!ignore) setData(loaded);
+                if (!isLatest()) return;
+                setData(loaded);
+                setLoadError("");
             },
             (err) => {
-                if (!ignore) setError(errorText(err));
+                if (isLatest()) setLoadError(errorText(err));
             }
         );
-        return () => {
-            ignore = true;
-        };
     }, [load]);
+
+    useEffect(() => {
+        const requests = lastRequest;
+        refresh();
+        return () => {
+            requests.current++; // Sayfadan çıkıldıysa geç gelen cevabı yok say.
+        };
+    }, [refresh]);
 
     // İşlem başarılıysa true döner; form buna bakıp kendini temizler.
     async function run(action: () => Promise<unknown>, successMessage: string): Promise<boolean> {
         setBusy(true);
         setMessage("");
-        setError("");
+        setActionError("");
 
         let succeeded = false;
         try {
@@ -39,18 +51,13 @@ export function usePageData<T>(load: () => Promise<T>) {
             succeeded = true;
             setMessage(successMessage);
         } catch (err) {
-            setError(errorText(err));
+            setActionError(errorText(err));
         }
 
-        try {
-            setData(await load());
-        } catch (err) {
-            setError(errorText(err));
-        }
-
+        await refresh();
         setBusy(false);
         return succeeded;
     }
 
-    return { data, busy, message, error, run };
+    return { data, busy, message, error: actionError || loadError, run, refresh };
 }

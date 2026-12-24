@@ -21,6 +21,8 @@ import {
     type OfferStatus,
     type RequestStatus,
 } from "../api/foodQrApi";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { usePageData } from "../hooks/usePageData";
 
 const PERIOD_LABELS: Record<MealPeriod, string> = {
     Lunch: "Öğle (11.00–14.30)",
@@ -63,6 +65,8 @@ interface Lists {
     myOffers: MyFoodQrOfferDto[];
     myRequests: MyFoodQrRequestDto[];
 }
+
+const EMPTY_LISTS: Lists = { offers: [], myOffers: [], myRequests: [] };
 
 // Üç liste birbirini beklemez, aynı anda istenir.
 async function loadLists(): Promise<Lists> {
@@ -190,36 +194,10 @@ export function FoodQrPage() {
     const [mealPeriod, setMealPeriod] = useState<MealPeriod>("Lunch");
     const [qrImage, setQrImage] = useState<File | null>(null);
 
-    const [lists, setLists] = useState<Lists>({ offers: [], myOffers: [], myRequests: [] });
+    const { data, busy, message, error, run, refresh } = usePageData(loadLists);
+    useAutoRefresh(refresh);
+    const lists = data ?? EMPTY_LISTS;
     const [openQrOfferId, setOpenQrOfferId] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        loadLists().then(setLists, (err) => setError(errorText(err)));
-    }, []);
-
-    // Bütün butonlar buradan geçer: işlemi yap, sonucu göster, listeleri yenile.
-    async function run(action: () => Promise<unknown>, successMessage: string) {
-        setBusy(true);
-        setMessage("");
-        setError("");
-
-        try {
-            await action();
-            setMessage(successMessage);
-        } catch (err) {
-            setError(errorText(err));
-        }
-
-        try {
-            setLists(await loadLists());
-        } catch (err) {
-            setError(errorText(err));
-        }
-        setBusy(false);
-    }
 
     function toggleQr(offerId: string) {
         setOpenQrOfferId(openQrOfferId === offerId ? null : offerId);
@@ -227,7 +205,7 @@ export function FoodQrPage() {
 
     function handleCreate(e: React.FormEvent) {
         e.preventDefault();
-        if (!qrImage) return setError("Önce QR görseli seç.");
+        if (!qrImage) return; // Alan zorunlu, boşsa tarayıcı zaten uyarır.
         run(() => createFoodQrOffer({ mealDate, mealPeriod, qrImage }), "İlan yayınlandı.");
     }
 
@@ -276,6 +254,7 @@ export function FoodQrPage() {
                     QR görseli
                     <input
                         type="file"
+                        required
                         accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                         onChange={(e) => setQrImage(e.target.files?.[0] ?? null)}
                     />

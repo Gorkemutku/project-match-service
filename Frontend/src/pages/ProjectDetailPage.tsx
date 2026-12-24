@@ -21,6 +21,7 @@ import {
 } from "../api/projectApi";
 import { ProjectForm } from "../components/ProjectForm";
 import { Badge, Messages, Skills } from "../components/ui";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { usePageData } from "../hooks/usePageData";
 import { APPLICATION_LABELS, APPLICATION_TONES, formatDate } from "../projectText";
 
@@ -143,7 +144,8 @@ export function ProjectDetailPage() {
     const { postId = "" } = useParams();
     const navigate = useNavigate();
     const load = useCallback(() => loadDetail(postId), [postId]);
-    const { data, busy, message, error, run } = usePageData(load);
+    const { data, busy, message, error, run, refresh } = usePageData(load);
+    useAutoRefresh(refresh);
     const [contactEmail, setContactEmail] = useState(""); // İkinci role başvururken tekrar yazılmasın
     const [linkMessage, setLinkMessage] = useState("");
     const [deleteError, setDeleteError] = useState("");

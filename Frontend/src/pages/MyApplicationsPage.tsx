@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 import { listMyApplications, withdrawOrLeave, type MyApplication } from "../api/projectApi";
 import { Badge, Messages } from "../components/ui";
+import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { usePageData } from "../hooks/usePageData";
 import { APPLICATION_LABELS, APPLICATION_TONES } from "../projectText";
 
 export function MyApplicationsPage() {
-    const { data: applications, busy, message, error, run } = usePageData(listMyApplications);
+    const { data: applications, busy, message, error, run, refresh } = usePageData(listMyApplications);
+    useAutoRefresh(refresh);
 
     function handleWithdraw(application: MyApplication) {
         const leaving = application.status === "Accepted";

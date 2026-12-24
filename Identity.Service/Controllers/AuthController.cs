@@ -22,6 +22,9 @@ public sealed class AuthController(
     private static readonly string DummyHash =
         new PasswordHasher<AppUser>().HashPassword(new AppUser(), Guid.NewGuid().ToString());
 
+    private const int MaxFailedLogins = 5;
+    private static readonly TimeSpan FailedLoginWindow = TimeSpan.FromMinutes(15);
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(
         RegisterRequest request,
@@ -74,6 +77,11 @@ public sealed class AuthController(
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
+        if (user is not null && !await TryCountAttemptAsync(user.Id, cancellationToken))
+        {
+            return TooManyAttempts(user);
+        }
+
         // Hesap yoksa da aynı süreyi harca: yanıt hızından hangi e-postaların kayıtlı olduğu anlaşılmasın.
         var result = passwordHasher.VerifyHashedPassword(
             user ?? new AppUser(),
@@ -85,7 +93,49 @@ public sealed class AuthController(
             return Unauthorized("E-posta veya şifre hatalı.");
         }
 
+        // Doğru şifre: sayaç sıfırlanır.
+        await dbContext.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.FailedLoginCount, 0)
+                .SetProperty(u => u.FailedLoginsExpireAt, (DateTimeOffset?)null), cancellationToken);
+
         return Ok(ToResponse(user));
+    }
+
+    // Denemeyi şifreye bakmadan önce sayar; hak kalmadıysa false döner.
+    // Kontrol ve artırma tek SQL UPDATE'inde olduğu için aynı anda gelen istekler sınırı aşamaz.
+    private async Task<bool> TryCountAttemptAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var expiresAt = now + FailedLoginWindow;
+
+        var updated = await dbContext.Users
+            .Where(u => u.Id == userId
+                && (u.FailedLoginsExpireAt == null
+                    || u.FailedLoginsExpireAt <= now
+                    || u.FailedLoginCount < MaxFailedLogins))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.FailedLoginCount, u =>
+                    u.FailedLoginsExpireAt == null || u.FailedLoginsExpireAt <= now ? 1 : u.FailedLoginCount + 1)
+                // Süre ilk denemede başlar, son hak kullanılınca yeniden 15 dakika olur.
+                .SetProperty(u => u.FailedLoginsExpireAt, u =>
+                    u.FailedLoginsExpireAt == null
+                    || u.FailedLoginsExpireAt <= now
+                    || u.FailedLoginCount + 1 >= MaxFailedLogins
+                        ? expiresAt
+                        : u.FailedLoginsExpireAt), cancellationToken);
+
+        return updated == 1;
+    }
+
+    private ObjectResult TooManyAttempts(AppUser user)
+    {
+        var remaining = user.FailedLoginsExpireAt - DateTimeOffset.UtcNow ?? FailedLoginWindow;
+        var minutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
+        return StatusCode(
+            StatusCodes.Status429TooManyRequests,
+            $"Çok fazla yanlış deneme yapıldı. {minutes} dakika sonra tekrar deneyin.");
     }
 
     private AuthResponse ToResponse(AppUser user)

@@ -17,6 +17,7 @@
 - Kayıt yalnızca `@posta.mu.edu.tr` ile. JWT RS256, 60 dakika geçerli.
 - Gizli anahtar user-secrets içinde (`Jwt:PrivateKeyPem`), açık anahtar diğer servislerin `appsettings.json` dosyasında. Yeni bilgisayarda yeni anahtar çifti üretilip açık anahtar iki serviste de güncellenmeli.
 - Kullanıcı kimliği her zaman token'dan (`sub`, `name`) okunur, istek gövdesinden asla alınmaz.
+- Aynı hesaba 15 dakikada 5 yanlış şifre girilirse giriş 15 dakika durur (429). Sayaç `Users` tablosunda, kural `AuthController` içinde.
 
 ### Yemek QR (backend + ekran tamam)
 - İlan, talep, onay, ret, geri çekme, iptal, QR görüntüleme ve şikayet çalışıyor.
@@ -43,7 +44,7 @@
 ## Sıradaki Adımlar
 B6 (görünüm) tamamlandı, iki çekirdek modülün planlanan adımları bitti. Sıradaki iş henüz seçilmedi; aşağıdaki eksikler aday.
 
-Bilinen eksikler: e-posta doğrulaması yok (proje bitince, bkz. `HATIRLATMALAR.md`), şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok.
+Bilinen eksikler: e-posta doğrulaması yok (proje bitince, bkz. `HATIRLATMALAR.md`), haksız şikayeti silecek yönetici ekranı yok.
 
 ## Kapsam ve Öncelik Sırası
 Şu an **yalnızca iki çekirdek modüle** odaklan:

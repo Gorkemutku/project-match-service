@@ -11,7 +11,7 @@
 Çalıştırma (her biri ayrı terminalde, Docker açıkken):
 `dotnet run --project Identity.Service`, `dotnet run --project FoodQr.Service`, `dotnet run --project ProjectMatch.Service`, `npm run dev --prefix Frontend`
 
-## Mevcut Durum (23.12.2026)
+## Mevcut Durum (24.12.2026)
 
 ### Kimlik
 - Kayıt yalnızca `@posta.mu.edu.tr` ile. JWT RS256, 60 dakika geçerli.
@@ -23,12 +23,14 @@
 - Öğle 11.00-14.30, akşam 16.00-19.00 (Türkiye saati). Kişi günde bir ilan açar (iptal edilen sayılmaz), bir gün için tek öğün.
 - 2 farklı kişi şikayet edince satıcı "Güvensiz" olur: yeni ilan açamaz, yemek alabilir. Şikayet öğün başlangıcından bitişinden 24 saat sonrasına kadar, devir başına bir kez.
 
-### Ekip eşleştirme (backend tamam, ekran yok)
+### Ekip eşleştirme (backend + ekran tamam)
 - İlanda 1-10 rol ve isteğe bağlı son başvuru tarihi var. Bir kişi birden çok role başvurabilir.
 - Kişi sayısı yalnızca bilgidir; rolü ilan sahibi elle kapatır/açar. Katı kural ve kilit eklenmeyecek, bu gerçek bir iş değil öğrenci projesi.
 - Sahibi kabul/ret eder, üyeyi çıkarır; üye projeden ayrılabilir.
 - Kişisel iletişim e-postası yalnızca kabulden sonra karşılıklı görünür.
 - Profil: bölüm, yetenekler, hakkında (`/api/profiles/me`, `/api/profiles/{userId}`).
+- Ekranlar: `/projeler`, `/projeler/{id}` (paylaşılabilir link), `/basvurularim`, `/profil`, `/profil/{userId}`. Yemek ekranı `/` adresinde.
+- Frontend'de bütün servis istekleri `src/api/http.ts` üzerinden geçer (token ekleme ve 401 burada). Sayfaların yükleme/işlem/mesaj işi `src/hooks/usePageData.ts` içinde.
 
 ### Servisler arası mesaj (RabbitMQ)
 - Mesajlar önce aynı transaction'da `OutboxMessages` tablosuna yazılır, `OutboxDispatcher` gönderir.
@@ -36,10 +38,9 @@
 - `campusbite.foodqr.events` / `foodqr.transferred`: FoodQr yayınlar, şimdilik yine FoodQr dinleyip log yazar.
 
 ## Sıradaki Adımlar
-1. **B5 (kaldığımız yer, başlanmadı, onay bekliyor):** ProjectMatch ekranları. `react-router-dom` eklenecek ki ilan linki paylaşılabilsin. Token ekleyen kod `foodQrApi.ts` içinden ortak `src/api/http.ts` dosyasına alınacak. Sayfalar: ilanlar ve ilan açma, ilan detayı (başvuru, kabul, ret, çıkarma, rol kapatma), başvurularım, profilim. `foodQrApi.ts` değişeceği için yemek ekranı yeniden test edilecek.
-2. **B6:** İki modülün görünümünü birlikte güzelleştirme.
+1. **B6 (sıradaki, başlanmadı, onay bekliyor):** İki modülün görünümünü birlikte güzelleştirme.
 
-Bilinen eksikler: e-posta doğrulaması yok, şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok, listeler kendiliğinden yenilenmiyor.
+Bilinen eksikler: e-posta doğrulaması yok, şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok, listeler kendiliğinden yenilenmiyor, ilan düzenleme ekranı yok (API'de var).
 
 ## Kapsam ve Öncelik Sırası
 Şu an **yalnızca iki çekirdek modüle** odaklan:

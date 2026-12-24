@@ -54,10 +54,13 @@ async function authenticate(path: "login" | "register", body: object): Promise<S
 
 // API bazen düz metin, doğrulama hatalarında ise { errors: { Alan: ["mesaj"] } } döndürür.
 export async function readError(res: Response): Promise<string> {
+    if (res.status === 403) return (await res.text()) || "Bu işlem için yetkiniz yok.";
+
     const text = await res.text();
     try {
         const problem = JSON.parse(text) as { title?: string; errors?: Record<string, string[]> };
         if (problem.errors) return Object.values(problem.errors).flat().join(" ");
+        if (res.status === 404) return "Kayıt bulunamadı.";
         return problem.title ?? text;
     } catch {
         return text || `İstek başarısız (${res.status}).`;

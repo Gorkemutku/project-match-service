@@ -22,8 +22,9 @@ export default function App() {
 
     return (
         <>
-            <header style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12 }}>
-                <nav style={{ display: "flex", gap: 12, marginRight: "auto" }}>
+            <header className="topbar">
+                <span className="brand">CampusBite</span>
+                <nav>
                     <NavLink to="/">Yemek QR</NavLink>
                     <NavLink to="/projeler">Projeler</NavLink>
                     <NavLink to="/basvurularim">Başvurularım</NavLink>
@@ -31,7 +32,7 @@ export default function App() {
                         Profilim
                     </NavLink>
                 </nav>
-                <span>{session.fullName}</span>
+                <span className="muted">{session.fullName}</span>
                 <button type="button" onClick={clearSession}>
                     Çıkış
                 </button>
@@ -46,9 +47,11 @@ export default function App() {
                 <Route
                     path="*"
                     element={
-                        <p style={{ textAlign: "center" }}>
-                            Sayfa bulunamadı. <Link to="/">Ana sayfa</Link>
-                        </p>
+                        <div className="page">
+                            <p>
+                                Sayfa bulunamadı. <Link to="/">Ana sayfa</Link>
+                            </p>
+                        </div>
                     }
                 />
             </Routes>

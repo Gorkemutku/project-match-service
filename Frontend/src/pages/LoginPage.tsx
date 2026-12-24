@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { login, register, type Session } from "../api/authApi";
+import { Messages } from "../components/ui";
 
 export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) {
     const [isRegister, setIsRegister] = useState(false);
@@ -26,11 +27,12 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
     }
 
     return (
-        <div style={{ maxWidth: 400, margin: "4rem auto", display: "grid", gap: 16 }}>
-            <h1>CampusBite</h1>
-            <h2>{isRegister ? "Kayıt ol" : "Giriş yap"}</h2>
+        <div className="page narrow">
+            <h1 className="brand">CampusBite</h1>
+            <p className="muted">Yemek hakkını devret, projene ekip bul.</p>
 
-            <form onSubmit={handleSubmit} style={{ display: "grid", gap: 10 }}>
+            <form onSubmit={handleSubmit} className="card stack">
+                <h2>{isRegister ? "Kayıt ol" : "Giriş yap"}</h2>
                 <label>
                     Okul e-postası
                     <input
@@ -40,7 +42,6 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
                         placeholder="ad@posta.mu.edu.tr"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        style={{ width: "100%" }}
                     />
                 </label>
                 {isRegister && (
@@ -53,7 +54,6 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
                             autoComplete="name"
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
-                            style={{ width: "100%" }}
                         />
                     </label>
                 )}
@@ -67,12 +67,12 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
                         autoComplete={isRegister ? "new-password" : "current-password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        style={{ width: "100%" }}
                     />
                 </label>
                 <button type="submit" disabled={busy}>
                     {isRegister ? "Kayıt ol" : "Giriş yap"}
                 </button>
+                <Messages error={error} />
             </form>
 
             <button
@@ -84,8 +84,6 @@ export function LoginPage({ onLogin }: { onLogin: (session: Session) => void }) 
             >
                 {isRegister ? "Hesabım var, giriş yap" : "Hesabım yok, kayıt ol"}
             </button>
-
-            {error && <p style={{ color: "crimson" }}>{error}</p>}
         </div>
     );
 }

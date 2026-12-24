@@ -30,6 +30,7 @@
 - Kişisel iletişim e-postası yalnızca kabulden sonra karşılıklı görünür.
 - Profil: bölüm, yetenekler, hakkında (`/api/profiles/me`, `/api/profiles/{userId}`).
 - Ekranlar: `/projeler`, `/projeler/{id}` (paylaşılabilir link), `/basvurularim`, `/profil`, `/profil/{userId}`. Yemek ekranı `/` adresinde.
+- İlan açma ve düzenleme aynı formu kullanır: `src/components/ProjectForm.tsx`.
 - Frontend'de bütün servis istekleri `src/api/http.ts` üzerinden geçer (token ekleme ve 401 burada). Sayfaların yükleme/işlem/mesaj işi `src/hooks/usePageData.ts` içinde.
 - Görünüm: bütün renkler ve stiller `src/index.css` içinde, ortak etiket ve mesaj bileşenleri `src/components/ui.tsx` içinde. Sayfalara satır içi stil yazılmaz.
 
@@ -41,7 +42,7 @@
 ## Sıradaki Adımlar
 B6 (görünüm) tamamlandı, iki çekirdek modülün planlanan adımları bitti. Sıradaki iş henüz seçilmedi; aşağıdaki eksikler aday.
 
-Bilinen eksikler: e-posta doğrulaması yok, şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok, listeler kendiliğinden yenilenmiyor, ilan düzenleme ekranı yok (API'de var).
+Bilinen eksikler: e-posta doğrulaması yok (proje bitince, bkz. `HATIRLATMALAR.md`), şifre denemesine sınır yok, haksız şikayeti silecek yönetici ekranı yok, listeler kendiliğinden yenilenmiyor.
 
 ## Kapsam ve Öncelik Sırası
 Şu an **yalnızca iki çekirdek modüle** odaklan:

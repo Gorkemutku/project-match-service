@@ -33,13 +33,13 @@ export interface ProjectPost {
     createdAt: string;
 }
 
-export interface NewProjectPost {
+export interface ProjectInput {
     title: string;
     competitionOrTopic: string;
     description: string;
     contactEmail: string;
     applicationDeadline: string | null;
-    roles: { title: string; requiredSkills: string[]; capacity: number }[];
+    roles: { id?: string; title: string; requiredSkills: string[]; capacity: number }[];
 }
 
 export interface IncomingApplication {
@@ -85,8 +85,19 @@ export function getProject(postId: string): Promise<ProjectPost> {
     return request(`${POSTS_URL}/${encodeURIComponent(postId)}`);
 }
 
-export function createProject(post: NewProjectPost): Promise<ProjectPost> {
+export function createProject(post: ProjectInput): Promise<ProjectPost> {
     return sendJson(POSTS_URL, "POST", post);
+}
+
+// Tarih yalnızca değiştiyse gönderilir: API geçmiş tarihi reddettiği için, süresi dolmuş
+// ilanda başka bir alanı düzeltmek yoksa mümkün olmazdı. (API'de null = "dokunma")
+export function updateProject(current: ProjectPost, changes: ProjectInput): Promise<ProjectPost> {
+    const deadline = changes.applicationDeadline;
+    return sendJson(`${POSTS_URL}/${current.id}`, "PUT", {
+        ...changes,
+        applicationDeadline: deadline === current.applicationDeadline ? null : deadline,
+        removeApplicationDeadline: deadline === null,
+    });
 }
 
 export function setProjectStatus(postId: string, status: ProjectStatus): Promise<ProjectPost> {

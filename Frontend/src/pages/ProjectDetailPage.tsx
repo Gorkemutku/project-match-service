@@ -12,11 +12,14 @@ import {
     removeMember,
     setProjectStatus,
     setRoleClosed,
+    updateProject,
     withdrawOrLeave,
     type IncomingApplication,
     type MyApplication,
+    type ProjectInput,
     type ProjectPost,
 } from "../api/projectApi";
+import { ProjectForm } from "../components/ProjectForm";
 import { Badge, Messages, Skills } from "../components/ui";
 import { usePageData } from "../hooks/usePageData";
 import { APPLICATION_LABELS, APPLICATION_TONES, formatDate } from "../projectText";
@@ -144,6 +147,7 @@ export function ProjectDetailPage() {
     const [contactEmail, setContactEmail] = useState(""); // İkinci role başvururken tekrar yazılmasın
     const [linkMessage, setLinkMessage] = useState("");
     const [deleteError, setDeleteError] = useState("");
+    const [editing, setEditing] = useState(false);
 
     if (!data) {
         return (
@@ -176,10 +180,39 @@ export function ProjectDetailPage() {
         }
     }
 
+    // Hata olursa form açık kalır ve mesajı kendisi gösterir; yazılanlar kaybolmaz.
+    async function handleEdit(values: ProjectInput) {
+        const removedRoles = project.roles.filter(
+            (role) => !values.roles.some((r) => r.id === role.id) && incoming.some((a) => a.roleId === role.id)
+        );
+        if (removedRoles.length > 0) {
+            const names = removedRoles.map((role) => role.title).join(", ");
+            if (!window.confirm(`Şu rollere gelen başvurular da silinecek: ${names}. Devam edilsin mi?`)) return;
+        }
+
+        await updateProject(project, values);
+        await run(async () => {}, "İlan güncellendi.");
+        setEditing(false);
+    }
+
     function handleWithdraw(application: MyApplication) {
         const leaving = application.status === "Accepted";
         if (leaving && !window.confirm("Projeden ayrılmak istiyor musun?")) return;
         run(() => withdrawOrLeave(application.id), leaving ? "Projeden ayrıldın." : "Başvurun geri çekildi.");
+    }
+
+    if (editing) {
+        return (
+            <div className="page">
+                <div className="row between">
+                    <h1>İlanı düzenle</h1>
+                    <button type="button" onClick={() => setEditing(false)}>
+                        Vazgeç
+                    </button>
+                </div>
+                <ProjectForm project={project} submitLabel="Değişiklikleri kaydet" onSubmit={handleEdit} />
+            </div>
+        );
     }
 
     return (
@@ -202,6 +235,9 @@ export function ProjectDetailPage() {
                 </button>
                 {isOwner && (
                     <>
+                        <button type="button" disabled={busy} onClick={() => setEditing(true)}>
+                            İlanı düzenle
+                        </button>
                         <button
                             type="button"
                             disabled={busy}

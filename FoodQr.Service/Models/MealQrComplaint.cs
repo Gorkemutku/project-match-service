@@ -25,4 +25,9 @@ public class MealQrComplaint
     public Guid ReporterUserId { get; set; } // Şikayet eden
     public ComplaintReason Reason { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    // Yönetici geçersiz saydıysa dolu; böyle şikayetler satıcının sayısına katılmaz.
+    public DateTimeOffset? DismissedAt { get; set; }
+    public Guid? DismissedByUserId { get; set; }
+    public string? DismissedByName { get; set; }
 }

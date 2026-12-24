@@ -39,6 +39,7 @@ builder.Services
         options.MapInboundClaims = false; // "sub" alanının adı değiştirilmesin.
         options.TokenValidationParameters = new TokenValidationParameters
         {
+            RoleClaimType = "role", // [Authorize(Roles = ...)] token'daki bu alana bakar.
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new RsaSecurityKey(identityPublicKey),

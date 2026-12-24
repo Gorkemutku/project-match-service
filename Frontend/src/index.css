@@ -215,7 +215,7 @@ legend { padding: 0 6px; font-weight: 700; }
 @media (max-width: 640px) {
     .topbar { padding: 10px 14px; }
     .brand { margin-right: auto; }
-    .topbar nav { order: 1; width: 100%; justify-content: space-between; }
+    .topbar nav { order: 1; width: 100%; flex-wrap: wrap; justify-content: space-between; }
     .topbar nav a { padding: 8px 7px; font-size: 0.9rem; }
     .page { padding: 20px 14px 40px; }
     .columns { grid-template-columns: minmax(0, 1fr); }

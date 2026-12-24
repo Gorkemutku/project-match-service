@@ -21,13 +21,9 @@ import {
     type OfferStatus,
     type RequestStatus,
 } from "../api/foodQrApi";
+import { COMPLAINT_LABELS, PERIOD_LABELS } from "../foodText";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import { usePageData } from "../hooks/usePageData";
-
-const PERIOD_LABELS: Record<MealPeriod, string> = {
-    Lunch: "Öğle (11.00–14.30)",
-    Dinner: "Akşam (16.00–19.00)",
-};
 
 const OFFER_LABELS: Record<OfferStatus, string> = {
     Available: "Yayında",
@@ -47,11 +43,6 @@ const REQUEST_TONES: Record<RequestStatus, Tone> = {
     Pending: "wait",
     Approved: "ok",
     Rejected: "bad",
-};
-
-const COMPLAINT_LABELS: Record<ComplaintReason, string> = {
-    AlreadyUsed: "QR daha önce kullanılmış",
-    InvalidQr: "QR geçersiz ya da sahte",
 };
 
 interface MealSummary {

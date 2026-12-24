@@ -28,4 +28,5 @@ public sealed record AuthResponse(
     DateTimeOffset ExpiresAt,
     Guid UserId,
     string Email,
-    string FullName);
+    string FullName,
+    bool IsAdmin);

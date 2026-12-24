@@ -55,7 +55,7 @@ public sealed class FoodQrController(
                 o.Status,
                 o.CreatedAt,
                 dbContext.MealQrComplaints
-                    .Where(c => c.SellerUserId == o.SellerUserId)
+                    .Where(c => c.SellerUserId == o.SellerUserId && c.DismissedAt == null)
                     .Select(c => c.ReporterUserId)
                     .Distinct()
                     .Count()))
@@ -194,7 +194,7 @@ public sealed class FoodQrController(
 
         // Güvensiz satıcı kuralı: yeterince farklı kişi şikayet ettiyse yeni ilan açılamaz.
         var complainers = await dbContext.MealQrComplaints
-            .Where(c => c.SellerUserId == userId)
+            .Where(c => c.SellerUserId == userId && c.DismissedAt == null)
             .Select(c => c.ReporterUserId)
             .Distinct()
             .CountAsync(cancellationToken);

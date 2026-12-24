@@ -62,6 +62,7 @@ public class FoodQrDbContext : DbContext
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Reason).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.DismissedByName).HasMaxLength(100);
 
             entity.HasOne(x => x.Offer)
                 .WithMany()

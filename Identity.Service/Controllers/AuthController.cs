@@ -141,6 +141,6 @@ public sealed class AuthController(
     private AuthResponse ToResponse(AppUser user)
     {
         var (token, expiresAt) = tokenService.Create(user);
-        return new AuthResponse(token, expiresAt, user.Id, user.Email, user.FullName);
+        return new AuthResponse(token, expiresAt, user.Id, user.Email, user.FullName, tokenService.IsAdmin(user));
     }
 }

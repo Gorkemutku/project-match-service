@@ -7,6 +7,7 @@ export interface Session {
     userId: string;
     email: string;
     fullName: string;
+    isAdmin: boolean; // Yalnızca menüyü göstermek için; asıl kontrol sunucuda, token'daki role bakılarak yapılır.
 }
 
 // --- Oturum: token tarayıcı sekmesinde saklanır, sekme kapanınca silinir. ---

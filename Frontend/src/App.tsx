@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { clearSession, getSession } from "./api/authApi";
+import { AdminPage } from "./pages/AdminPage";
 import { FoodQrPage } from "./pages/FoodQrPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MyApplicationsPage } from "./pages/MyApplicationsPage";
@@ -31,6 +32,7 @@ export default function App() {
                     <NavLink to="/profil" end>
                         Profilim
                     </NavLink>
+                    {session.isAdmin && <NavLink to="/yonetim">Yönetim</NavLink>}
                 </nav>
                 <span className="muted">{session.fullName}</span>
                 <button type="button" onClick={clearSession}>
@@ -44,6 +46,7 @@ export default function App() {
                 <Route path="/basvurularim" element={<MyApplicationsPage />} />
                 <Route path="/profil" element={<MyProfilePage />} />
                 <Route path="/profil/:userId" element={<StudentProfilePage />} />
+                {session.isAdmin && <Route path="/yonetim" element={<AdminPage />} />}
                 <Route
                     path="*"
                     element={

@@ -11,6 +11,7 @@ public sealed class JwtTokenService
     private readonly string _issuer;
     private readonly string _audience;
     private readonly TimeSpan _lifetime;
+    private readonly HashSet<string> _adminEmails;
 
     public JwtTokenService(IConfiguration configuration)
     {
@@ -26,12 +27,30 @@ public sealed class JwtTokenService
         _issuer = configuration["Jwt:Issuer"]!;
         _audience = configuration["Jwt:Audience"]!;
         _lifetime = TimeSpan.FromMinutes(configuration.GetValue<int>("Jwt:LifetimeMinutes"));
+
+        // Yönetici e-postaları user-secrets içinde (Auth:AdminEmails:0, :1 ...). Liste boşsa yönetici yoktur.
+        _adminEmails = (configuration.GetSection("Auth:AdminEmails").Get<string[]>() ?? [])
+            .Select(SchoolEmail.Normalize)
+            .ToHashSet();
     }
+
+    public bool IsAdmin(AppUser user) => _adminEmails.Contains(user.Email);
 
     public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user)
     {
         var now = DateTimeOffset.UtcNow;
         var expiresAt = now.Add(_lifetime);
+
+        var claims = new Dictionary<string, object>
+        {
+            [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
+            [JwtRegisteredClaimNames.Email] = user.Email,
+            [JwtRegisteredClaimNames.Name] = user.FullName
+        };
+        if (IsAdmin(user))
+        {
+            claims["role"] = "Admin"; // Diğer servisler [Authorize(Roles = "Admin")] ile buna bakar.
+        }
 
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
@@ -41,12 +60,7 @@ public sealed class JwtTokenService
             NotBefore = now.UtcDateTime,
             Expires = expiresAt.UtcDateTime,
             SigningCredentials = _credentials,
-            Claims = new Dictionary<string, object>
-            {
-                [JwtRegisteredClaimNames.Sub] = user.Id.ToString(),
-                [JwtRegisteredClaimNames.Email] = user.Email,
-                [JwtRegisteredClaimNames.Name] = user.FullName
-            }
+            Claims = claims
         });
 
         return (token, expiresAt);

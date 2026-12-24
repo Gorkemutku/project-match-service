@@ -1,6 +1,8 @@
 import { request, send, sendJson } from "./http";
 
-const API_URL = `${import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181"}/api/food-qr`;
+const SERVICE_URL = import.meta.env.VITE_FOOD_QR_URL ?? "http://localhost:5181";
+const API_URL = `${SERVICE_URL}/api/food-qr`;
+const COMPLAINTS_URL = `${SERVICE_URL}/api/admin/complaints`;
 
 export type MealPeriod = "Lunch" | "Dinner";
 export type OfferStatus = "Available" | "Transferred" | "Completed" | "Cancelled" | "Expired";
@@ -122,4 +124,28 @@ export function createFoodQrComplaint(offerId: string, reason: ComplaintReason):
 
 export function cancelFoodQrOffer(offerId: string): Promise<void> {
     return request(`${API_URL}/${encodeURIComponent(offerId)}/cancel`, { method: "POST" });
+}
+
+// --- Yönetici ---
+
+export interface AdminComplaint {
+    id: string;
+    sellerName: string;
+    reporterName: string;
+    reason: ComplaintReason;
+    mealDate: string;
+    mealPeriod: MealPeriod;
+    createdAt: string;
+    dismissedAt: string | null; // Doluysa yönetici geçersiz saymış
+    dismissedByName: string | null;
+    sellerComplaintCount: number; // Yalnızca geçerli şikayetler
+    sellerIsUntrusted: boolean;
+}
+
+export function listComplaints(): Promise<AdminComplaint[]> {
+    return request(COMPLAINTS_URL);
+}
+
+export function setComplaintDismissed(id: string, isDismissed: boolean): Promise<void> {
+    return sendJson(`${COMPLAINTS_URL}/${encodeURIComponent(id)}/status`, "PATCH", { isDismissed });
 }

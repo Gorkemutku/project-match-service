@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="FoodQr.Service/FoodQr.Service.csproj" Id="48a2d767-8159-437c-bd59-6fc4af16cd0e" />
   <Project Path="Identity.Service/Identity.Service.csproj" />
+  <Project Path="LostFound.Service/LostFound.Service.csproj" />
   <Project Path="ProjectMatch.Service/ProjectMatch.Service.csproj" />
 </Solution>

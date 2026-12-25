@@ -12,6 +12,8 @@ import { MyApplicationsPage } from "./pages/MyApplicationsPage";
 import { MyProfilePage, StudentProfilePage } from "./pages/ProfilePage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { SharingDetailPage } from "./pages/SharingDetailPage";
+import { SharingPage } from "./pages/SharingPage";
 
 export default function App() {
     const [session, setSession] = useState(getSession);
@@ -34,6 +36,7 @@ export default function App() {
                     <NavLink to="/projeler">Projeler</NavLink>
                     <NavLink to="/basvurularim">Başvurularım</NavLink>
                     <NavLink to="/kayip-esya">Kayıp eşya</NavLink>
+                    <NavLink to="/paylasim">Paylaşım</NavLink>
                     <NavLink to="/etkinlikler">Etkinlikler</NavLink>
                     <NavLink to="/profil" end>
                         Profilim
@@ -52,6 +55,8 @@ export default function App() {
                 <Route path="/basvurularim" element={<MyApplicationsPage />} />
                 <Route path="/kayip-esya" element={<LostFoundPage />} />
                 <Route path="/kayip-esya/:itemId" element={<LostFoundDetailPage />} />
+                <Route path="/paylasim" element={<SharingPage />} />
+                <Route path="/paylasim/:listingId" element={<SharingDetailPage />} />
                 <Route path="/etkinlikler" element={<EventsPage />} />
                 <Route path="/etkinlikler/:eventId" element={<EventDetailPage />} />
                 <Route path="/profil" element={<MyProfilePage />} />

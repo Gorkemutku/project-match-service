@@ -191,6 +191,26 @@ legend { padding: 0 6px; font-weight: 700; }
 .start { justify-self: start; }
 .qr { display: block; width: 100%; max-width: 320px; border-radius: 8px; }
 
+/* İlan fotoğrafı: detayda büyük, listede solda küçük kare */
+.photo {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    min-height: 60px;
+    border-radius: var(--radius);
+    background: var(--off-bg);
+}
+
+.thumb {
+    width: 88px;
+    height: 88px;
+    border-radius: 8px;
+    background: var(--off-bg);
+    object-fit: cover;
+}
+
+.list > li.with-photo { grid-template-columns: 88px minmax(0, 1fr); gap: 14px; }
+
 /* Durum etiketleri ve mesajlar */
 .badge {
     padding: 2px 10px;
@@ -213,11 +233,16 @@ legend { padding: 0 6px; font-weight: 700; }
     font-size: 0.85rem;
 }
 
-/* Telefon: menü alt satıra iner, yan yana alanlar alt alta gelir */
+/* Bağlantılar tek satıra sığmıyorsa menü alt satıra iner; isim ve Çıkış yukarıda kalır */
+@media (max-width: 1080px) {
+    .brand { margin-right: auto; }
+    .topbar nav { order: 1; width: 100%; flex-wrap: wrap; }
+}
+
+/* Telefon: yan yana alanlar alt alta gelir */
 @media (max-width: 640px) {
     .topbar { padding: 10px 14px; }
-    .brand { margin-right: auto; }
-    .topbar nav { order: 1; width: 100%; flex-wrap: wrap; justify-content: space-between; }
+    .topbar nav { justify-content: space-between; }
     .topbar nav a { padding: 8px 7px; font-size: 0.9rem; }
     .page { padding: 20px 14px 40px; }
     .columns { grid-template-columns: minmax(0, 1fr); }

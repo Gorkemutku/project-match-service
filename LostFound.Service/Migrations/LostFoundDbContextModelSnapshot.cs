@@ -22,6 +22,56 @@ namespace LostFound.Service.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LostFound.Service.Models.Claim", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClaimantName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ClaimantUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimantUserId");
+
+                    b.HasIndex("ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Claims_OneAcceptedPerItem")
+                        .HasFilter("\"Status\" = 'Accepted'");
+
+                    b.HasIndex("ItemId", "ClaimantUserId")
+                        .IsUnique();
+
+                    b.ToTable("Claims");
+                });
+
             modelBuilder.Entity("LostFound.Service.Models.LostFoundItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -83,6 +133,22 @@ namespace LostFound.Service.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("Items");
+                });
+
+            modelBuilder.Entity("LostFound.Service.Models.Claim", b =>
+                {
+                    b.HasOne("LostFound.Service.Models.LostFoundItem", "Item")
+                        .WithMany("Claims")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("LostFound.Service.Models.LostFoundItem", b =>
+                {
+                    b.Navigation("Claims");
                 });
 #pragma warning restore 612, 618
         }

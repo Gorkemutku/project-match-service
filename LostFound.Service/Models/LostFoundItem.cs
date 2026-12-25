@@ -30,4 +30,10 @@ public class LostFoundItem
     public string ContactEmail { get; set; } = string.Empty;
     public ItemStatus Status { get; set; } = ItemStatus.Open;
     public DateTimeOffset CreatedAt { get; set; }
+
+    public List<Claim> Claims { get; set; } = [];
+
+    // Açık ve henüz kimse onaylanmamış. Claims yüklenmiş olmalı (en azından onaylılar).
+    public bool AcceptsClaims =>
+        Status == ItemStatus.Open && Claims.All(c => c.Status != ClaimStatus.Accepted);
 }

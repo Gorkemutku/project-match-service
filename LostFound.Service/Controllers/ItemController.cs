@@ -16,13 +16,17 @@ public sealed class ItemController(LostFoundDbContext dbContext) : ControllerBas
     private Guid CurrentUserId => Guid.Parse(User.FindFirst("sub")!.Value);
     private string CurrentUserName => User.FindFirst("name")!.Value;
 
+    // Yalnızca onaylı başvuru yüklenir; ilanın başvuru alıp almadığını bilmeye bu yeter.
+    private IQueryable<LostFoundItem> ItemsWithAcceptedClaim =>
+        dbContext.Items.Include(i => i.Claims.Where(c => c.Status == ClaimStatus.Accepted));
+
     // Açık ilanlar. ?type=Lost veya ?type=Found ile süzülür.
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ItemResponse>>> GetOpen(
         [FromQuery] ItemType? type,
         CancellationToken cancellationToken)
     {
-        var query = dbContext.Items.AsNoTracking().Where(i => i.Status == ItemStatus.Open);
+        var query = ItemsWithAcceptedClaim.AsNoTracking().Where(i => i.Status == ItemStatus.Open);
         if (type != null)
         {
             query = query.Where(i => i.Type == type);
@@ -37,7 +41,7 @@ public sealed class ItemController(LostFoundDbContext dbContext) : ControllerBas
     public async Task<ActionResult<IReadOnlyList<ItemResponse>>> GetMine(CancellationToken cancellationToken)
     {
         var userId = CurrentUserId;
-        var items = await dbContext.Items
+        var items = await ItemsWithAcceptedClaim
             .AsNoTracking()
             .Where(i => i.OwnerUserId == userId)
             .OrderByDescending(i => i.CreatedAt)
@@ -49,7 +53,7 @@ public sealed class ItemController(LostFoundDbContext dbContext) : ControllerBas
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ItemResponse>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var item = await dbContext.Items.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var item = await ItemsWithAcceptedClaim.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
         return item is null ? NotFound("İlan bulunamadı.") : Ok(ToResponse(item));
     }
 
@@ -94,7 +98,7 @@ public sealed class ItemController(LostFoundDbContext dbContext) : ControllerBas
         UpdateItemStatusRequest request,
         CancellationToken cancellationToken)
     {
-        var item = await dbContext.Items.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
+        var item = await ItemsWithAcceptedClaim.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
         if (item is null)
         {
             return NotFound("İlan bulunamadı.");
@@ -141,5 +145,6 @@ public sealed class ItemController(LostFoundDbContext dbContext) : ControllerBas
         item.Question,
         item.OwnerUserId == CurrentUserId ? item.ContactEmail : null,
         item.Status,
+        item.AcceptsClaims,
         item.CreatedAt);
 }

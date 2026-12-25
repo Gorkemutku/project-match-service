@@ -46,4 +46,5 @@ public sealed record ItemResponse(
     string? Question,
     string? ContactEmail, // Yalnızca ilan sahibine gider, diğerlerine null
     ItemStatus Status,
+    bool AcceptsClaims,
     DateTimeOffset CreatedAt);

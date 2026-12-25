@@ -34,6 +34,16 @@ public sealed class JwtTokenService
             .ToHashSet();
     }
 
+    // Bu servise gelen token'ları doğrulama kuralları; imza, ürettiğimiz anahtarla kontrol edilir.
+    public TokenValidationParameters ValidationParameters => new()
+    {
+        ValidIssuer = _issuer,
+        ValidAudience = _audience,
+        IssuerSigningKey = _credentials.Key,
+        ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+        ClockSkew = TimeSpan.FromSeconds(30)
+    };
+
     public bool IsAdmin(AppUser user) => _adminEmails.Contains(user.Email);
 
     public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user)

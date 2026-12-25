@@ -23,6 +23,15 @@ public sealed class LoginRequest
     public string Password { get; set; } = string.Empty;
 }
 
+public sealed class ChangePasswordRequest
+{
+    [Required, MaxLength(128)]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required, StringLength(128, MinimumLength = 8)]
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 public sealed record AuthResponse(
     string AccessToken,
     DateTimeOffset ExpiresAt,

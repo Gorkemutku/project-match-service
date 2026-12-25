@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getMyProfile, getProfile, updateMyProfile, type Profile } from "../api/projectApi";
+import { ChangePasswordForm } from "../components/ChangePasswordForm";
 import { Messages, Skills } from "../components/ui";
 import { usePageData } from "../hooks/usePageData";
 import { splitSkills } from "../projectText";
@@ -81,6 +82,7 @@ export function MyProfilePage() {
                     />
                 </>
             )}
+            <ChangePasswordForm />
         </div>
     );
 }

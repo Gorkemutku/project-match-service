@@ -1,4 +1,4 @@
-const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? "http://localhost:5101";
+export const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? "http://localhost:5101";
 const STORAGE_KEY = "campusbite.session";
 
 export interface Session {

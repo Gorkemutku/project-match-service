@@ -3,6 +3,7 @@ using Identity.Service.Contracts;
 using Identity.Service.Data;
 using Identity.Service.Models;
 using Identity.Service.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +102,52 @@ public sealed class AuthController(
                 .SetProperty(u => u.FailedLoginsExpireAt, (DateTimeOffset?)null), cancellationToken);
 
         return Ok(ToResponse(user));
+    }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword(
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Kimin şifresi değişecek? Yalnızca token'daki kişinin.
+        var userId = Guid.Parse(User.FindFirst("sub")!.Value);
+        var user = await dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        if (request.NewPassword == request.CurrentPassword)
+        {
+            return BadRequest("Yeni şifre mevcut şifreyle aynı olamaz.");
+        }
+
+        // Girişle aynı sayaç: açık kalmış bir oturumdan da sınırsız şifre denenemez.
+        if (!await TryCountAttemptAsync(user.Id, cancellationToken))
+        {
+            return TooManyAttempts(user);
+        }
+
+        var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
+        if (result == PasswordVerificationResult.Failed)
+        {
+            // 401 değil 400: oturum geçerli, yalnızca yazılan şifre yanlış.
+            return BadRequest("Mevcut şifre hatalı.");
+        }
+
+        var newHash = passwordHasher.HashPassword(user, request.NewPassword);
+        await dbContext.Users
+            .Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordHash, newHash)
+                .SetProperty(u => u.FailedLoginCount, 0)
+                .SetProperty(u => u.FailedLoginsExpireAt, (DateTimeOffset?)null), cancellationToken);
+
+        return NoContent();
     }
 
     // Denemeyi şifreye bakmadan önce sayar; hak kalmadıysa false döner.

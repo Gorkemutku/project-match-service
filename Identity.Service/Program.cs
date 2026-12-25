@@ -2,6 +2,7 @@ using Identity.Service.Data;
 using Identity.Service.Messaging;
 using Identity.Service.Models;
 using Identity.Service.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,15 @@ builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<RabbitMqEventPublisher>();
 builder.Services.AddHostedService<OutboxDispatcher>();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<JwtTokenService>((options, tokenService) =>
+    {
+        options.MapInboundClaims = false; // "sub" alanının adı değiştirilmesin.
+        options.TokenValidationParameters = tokenService.ValidationParameters;
+    });
 
 builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy => policy
@@ -29,6 +39,8 @@ var app = builder.Build();
 app.Services.GetRequiredService<JwtTokenService>();
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

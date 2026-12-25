@@ -16,6 +16,10 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
     private Guid CurrentUserId => Guid.Parse(User.FindFirst("sub")!.Value);
     private string CurrentUserName => User.FindFirst("name")!.Value;
 
+    // Yalnızca seçilen istek yüklenir; ilanın istek alıp almadığını bilmeye bu yeter.
+    private IQueryable<Listing> ListingsWithAcceptedRequest =>
+        dbContext.Listings.Include(l => l.Requests.Where(r => r.Status == RequestStatus.Accepted));
+
     // Açık ilanlar, en yeni üstte. ?type=Offer&category=Book ile süzülür.
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ListingResponse>>> GetOpen(
@@ -23,7 +27,7 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
         [FromQuery] ListingCategory? category,
         CancellationToken cancellationToken)
     {
-        var query = dbContext.Listings.AsNoTracking().Where(l => l.Status == ListingStatus.Open);
+        var query = ListingsWithAcceptedRequest.AsNoTracking().Where(l => l.Status == ListingStatus.Open);
         if (type != null)
         {
             query = query.Where(l => l.Type == type);
@@ -43,7 +47,7 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
     public async Task<ActionResult<IReadOnlyList<ListingResponse>>> GetMine(CancellationToken cancellationToken)
     {
         var userId = CurrentUserId;
-        var listings = await dbContext.Listings
+        var listings = await ListingsWithAcceptedRequest
             .AsNoTracking()
             .Where(l => l.OwnerUserId == userId)
             .OrderByDescending(l => l.CreatedAt)
@@ -55,7 +59,7 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ListingResponse>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var listing = await dbContext.Listings.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+        var listing = await ListingsWithAcceptedRequest.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
         return listing is null ? NotFound("İlan bulunamadı.") : Ok(ToResponse(listing));
     }
 
@@ -146,7 +150,7 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
         Guid id,
         CancellationToken cancellationToken)
     {
-        var listing = await dbContext.Listings.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+        var listing = await ListingsWithAcceptedRequest.FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
         if (listing is null)
         {
             return (null, NotFound("İlan bulunamadı."));
@@ -173,5 +177,6 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
         listing.Description,
         listing.OwnerUserId == CurrentUserId ? listing.ContactEmail : null,
         listing.Status,
+        listing.AcceptsRequests,
         listing.CreatedAt);
 }

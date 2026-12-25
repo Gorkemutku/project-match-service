@@ -16,7 +16,7 @@ public class UpdateListingRequest
     [Required, MaxLength(2000)]
     public string Description { get; set; } = string.Empty;
 
-    [Required, EmailAddress, MaxLength(254)]
+    [Required, EmailAddress, PersonalEmail, MaxLength(254)]
     public string ContactEmail { get; set; } = string.Empty;
 }
 
@@ -42,4 +42,5 @@ public sealed record ListingResponse(
     string Description,
     string? ContactEmail, // Yalnızca ilan sahibine gider, diğerlerine null
     ListingStatus Status,
+    bool AcceptsRequests,
     DateTimeOffset CreatedAt);

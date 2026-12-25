@@ -30,8 +30,14 @@ public class Listing
     public ListingCategory Category { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public string ContactEmail { get; set; } = string.Empty; // Yalnızca seçilen kişi görecek
+    public string ContactEmail { get; set; } = string.Empty; // Kişisel e-posta; yalnızca seçilen kişi görür
 
     public ListingStatus Status { get; set; } = ListingStatus.Open;
     public DateTimeOffset CreatedAt { get; set; }
+
+    public List<ListingRequest> Requests { get; set; } = [];
+
+    // Açık ve henüz kimse seçilmemiş. Requests yüklenmiş olmalı (en azından seçilen).
+    public bool AcceptsRequests =>
+        Status == ListingStatus.Open && Requests.All(r => r.Status != RequestStatus.Accepted);
 }

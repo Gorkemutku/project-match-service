@@ -6,6 +6,7 @@ namespace Sharing.Service.Data;
 public class SharingDbContext(DbContextOptions<SharingDbContext> options) : DbContext(options)
 {
     public DbSet<Listing> Listings => Set<Listing>();
+    public DbSet<ListingRequest> Requests => Set<ListingRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,32 @@ public class SharingDbContext(DbContextOptions<SharingDbContext> options) : DbCo
 
             entity.HasIndex(x => new { x.Status, x.CreatedAt }); // Açık ilanlar listesi
             entity.HasIndex(x => x.OwnerUserId);                 // İlanlarım
+        });
+
+        modelBuilder.Entity<ListingRequest>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RequesterName).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.ContactEmail).HasMaxLength(254).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+
+            // İlan silinince istekleri de silinir.
+            entity.HasOne(x => x.Listing)
+                .WithMany(x => x.Requests)
+                .HasForeignKey(x => x.ListingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Bir kişi aynı ilana bir istek gönderir.
+            entity.HasIndex(x => new { x.ListingId, x.RequesterUserId }).IsUnique();
+
+            // Bir ilanda en fazla bir kişi seçilir.
+            entity.HasIndex(x => x.ListingId)
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Accepted'")
+                .HasDatabaseName("IX_Requests_OneAcceptedPerListing");
+
+            entity.HasIndex(x => x.RequesterUserId); // İsteklerim
         });
     }
 }

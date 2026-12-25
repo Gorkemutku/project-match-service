@@ -77,6 +77,72 @@ namespace Sharing.Service.Migrations
 
                     b.ToTable("Listings");
                 });
+
+            modelBuilder.Entity("Sharing.Service.Models.ListingRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ListingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RequesterName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RequesterUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Requests_OneAcceptedPerListing")
+                        .HasFilter("\"Status\" = 'Accepted'");
+
+                    b.HasIndex("RequesterUserId");
+
+                    b.HasIndex("ListingId", "RequesterUserId")
+                        .IsUnique();
+
+                    b.ToTable("Requests");
+                });
+
+            modelBuilder.Entity("Sharing.Service.Models.ListingRequest", b =>
+                {
+                    b.HasOne("Sharing.Service.Models.Listing", "Listing")
+                        .WithMany("Requests")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
+                });
+
+            modelBuilder.Entity("Sharing.Service.Models.Listing", b =>
+                {
+                    b.Navigation("Requests");
+                });
 #pragma warning restore 612, 618
         }
     }

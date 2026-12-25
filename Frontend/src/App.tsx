@@ -4,6 +4,8 @@ import { clearSession, getSession } from "./api/authApi";
 import { AdminPage } from "./pages/AdminPage";
 import { FoodQrPage } from "./pages/FoodQrPage";
 import { LoginPage } from "./pages/LoginPage";
+import { LostFoundDetailPage } from "./pages/LostFoundDetailPage";
+import { LostFoundPage } from "./pages/LostFoundPage";
 import { MyApplicationsPage } from "./pages/MyApplicationsPage";
 import { MyProfilePage, StudentProfilePage } from "./pages/ProfilePage";
 import { ProjectDetailPage } from "./pages/ProjectDetailPage";
@@ -29,6 +31,7 @@ export default function App() {
                     <NavLink to="/">Yemek QR</NavLink>
                     <NavLink to="/projeler">Projeler</NavLink>
                     <NavLink to="/basvurularim">Başvurularım</NavLink>
+                    <NavLink to="/kayip-esya">Kayıp eşya</NavLink>
                     <NavLink to="/profil" end>
                         Profilim
                     </NavLink>
@@ -44,6 +47,8 @@ export default function App() {
                 <Route path="/projeler" element={<ProjectsPage />} />
                 <Route path="/projeler/:postId" element={<ProjectDetailPage />} />
                 <Route path="/basvurularim" element={<MyApplicationsPage />} />
+                <Route path="/kayip-esya" element={<LostFoundPage />} />
+                <Route path="/kayip-esya/:itemId" element={<LostFoundDetailPage />} />
                 <Route path="/profil" element={<MyProfilePage />} />
                 <Route path="/profil/:userId" element={<StudentProfilePage />} />
                 {session.isAdmin && <Route path="/yonetim" element={<AdminPage />} />}

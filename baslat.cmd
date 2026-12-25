@@ -1,5 +1,5 @@
 @echo off
-rem CampusBite'i tek tikla baslatir: Docker, uc servis, ekran ve tarayici.
+rem CampusBite'i tek tikla baslatir: Docker, dort servis, ekran ve tarayici.
 cd /d "%~dp0"
 
 curl -s -o nul http://localhost:5173
@@ -21,10 +21,11 @@ rem Her servis kendi penceresinde calisir; pencereyi kapatinca servis durur.
 start "Identity.Service" /min cmd /k dotnet run --project Identity.Service
 start "FoodQr.Service" /min cmd /k dotnet run --project FoodQr.Service
 start "ProjectMatch.Service" /min cmd /k dotnet run --project ProjectMatch.Service
+start "LostFound.Service" /min cmd /k dotnet run --project LostFound.Service
 start "Frontend" /min cmd /k npm run dev --prefix Frontend
 
 echo Servisler aciliyor, biraz bekle...
-for %%p in (5101 5181 5291 5173) do call :bekle %%p
+for %%p in (5101 5181 5291 5391 5173) do call :bekle %%p
 start "" http://localhost:5173
 exit /b 0
 

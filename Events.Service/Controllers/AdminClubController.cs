@@ -58,8 +58,15 @@ public sealed class AdminClubController(EventsDbContext dbContext) : ControllerB
     [HttpDelete("{clubId:guid}")]
     public async Task<IActionResult> Delete(Guid clubId, CancellationToken cancellationToken)
     {
-        var deleted = await dbContext.Clubs.Where(c => c.Id == clubId).ExecuteDeleteAsync(cancellationToken);
-        return deleted == 1 ? NoContent() : NotFound("Kulüp bulunamadı.");
+        try
+        {
+            var deleted = await dbContext.Clubs.Where(c => c.Id == clubId).ExecuteDeleteAsync(cancellationToken);
+            return deleted == 1 ? NoContent() : NotFound("Kulüp bulunamadı.");
+        }
+        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation)
+        {
+            return Conflict("Etkinliği olan kulüp silinemez.");
+        }
     }
 
     // Onaylama, reddetme ve verilmiş yetkiyi alma.

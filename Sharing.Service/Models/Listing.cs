@@ -32,6 +32,8 @@ public class Listing
     public string Description { get; set; } = string.Empty;
     public string ContactEmail { get; set; } = string.Empty; // Kişinin seçtiği adres; yalnızca seçilen kişi görür
 
+    public Guid? PhotoId { get; set; } // Photos tablosundaki fotoğraf; yoksa null
+
     public ListingStatus Status { get; set; } = ListingStatus.Open;
     public DateTimeOffset CreatedAt { get; set; }
 

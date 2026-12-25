@@ -41,6 +41,7 @@ public sealed record ListingResponse(
     string Title,
     string Description,
     string? ContactEmail, // Yalnızca ilan sahibine gider, diğerlerine null
+    Guid? PhotoId, // Görselin kendisi: GET /api/listings/photos/{photoId}
     ListingStatus Status,
     bool AcceptsRequests,
     DateTimeOffset CreatedAt);

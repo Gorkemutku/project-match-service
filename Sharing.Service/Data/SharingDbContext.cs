@@ -7,6 +7,7 @@ public class SharingDbContext(DbContextOptions<SharingDbContext> options) : DbCo
 {
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<ListingRequest> Requests => Set<ListingRequest>();
+    public DbSet<ListingPhoto> Photos => Set<ListingPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +52,18 @@ public class SharingDbContext(DbContextOptions<SharingDbContext> options) : DbCo
                 .HasDatabaseName("IX_Requests_OneAcceptedPerListing");
 
             entity.HasIndex(x => x.RequesterUserId); // İsteklerim
+        });
+
+        modelBuilder.Entity<ListingPhoto>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ContentType).HasMaxLength(32).IsRequired();
+
+            // İlan başına bir fotoğraf (ListingId unique olur); ilan silinince fotoğrafı da silinir.
+            entity.HasOne<Listing>()
+                .WithOne()
+                .HasForeignKey<ListingPhoto>(x => x.ListingId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

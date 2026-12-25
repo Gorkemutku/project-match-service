@@ -176,6 +176,7 @@ public sealed class ListingController(SharingDbContext dbContext) : ControllerBa
         listing.Title,
         listing.Description,
         listing.OwnerUserId == CurrentUserId ? listing.ContactEmail : null,
+        listing.PhotoId,
         listing.Status,
         listing.AcceptsRequests,
         listing.CreatedAt);

@@ -9,7 +9,7 @@ if not errorlevel 1 (
     exit /b 0
 )
 
-docker start campus-postgres campus-rabbitmq
+docker start campus-postgres campus-rabbitmq campus-mailpit
 if errorlevel 1 (
     echo.
     echo Docker'a ulasilamadi. Docker Desktop'i ac, hazir olunca tekrar dene.

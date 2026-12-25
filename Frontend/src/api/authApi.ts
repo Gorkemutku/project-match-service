@@ -28,27 +28,34 @@ export function clearSession() {
 
 // --- Identity.Service istekleri ---
 
-export function login(params: { email: string; password: string }): Promise<Session> {
-    return authenticate("login", params);
+export async function login(params: { email: string; password: string }): Promise<Session> {
+    return saveSession(await post("login", params));
 }
 
+// Hesap hemen açılmaz: okul e-postasına kod gider. Dönen id, kod doğrulanırken gerekir.
 export function register(params: {
     email: string;
     fullName: string;
     password: string;
-}): Promise<Session> {
-    return authenticate("register", params);
+}): Promise<{ registrationId: string; expiresAt: string }> {
+    return post("register", params);
 }
 
-async function authenticate(path: "login" | "register", body: object): Promise<Session> {
+export async function verifyRegistration(params: { registrationId: string; code: string }): Promise<Session> {
+    return saveSession(await post("verify", params));
+}
+
+async function post<T>(path: "login" | "register" | "verify", body: object): Promise<T> {
     const res = await fetch(`${IDENTITY_URL}/api/auth/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await readError(res));
+    return res.json();
+}
 
-    const session = (await res.json()) as Session;
+function saveSession(session: Session): Session {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     return session;
 }

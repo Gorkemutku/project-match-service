@@ -30,7 +30,7 @@ public class Listing
     public ListingCategory Category { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public string ContactEmail { get; set; } = string.Empty; // Kişisel e-posta; yalnızca seçilen kişi görür
+    public string ContactEmail { get; set; } = string.Empty; // Kişinin seçtiği adres; yalnızca seçilen kişi görür
 
     public ListingStatus Status { get; set; } = ListingStatus.Open;
     public DateTimeOffset CreatedAt { get; set; }

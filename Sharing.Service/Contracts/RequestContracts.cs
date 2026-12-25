@@ -8,7 +8,7 @@ public sealed class CreateRequestRequest
     [Required, MaxLength(1000)]
     public string Message { get; set; } = string.Empty;
 
-    [Required, EmailAddress, PersonalEmail, MaxLength(254)]
+    [Required, EmailAddress, MaxLength(254)]
     public string ContactEmail { get; set; } = string.Empty;
 }
 

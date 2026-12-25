@@ -5,7 +5,8 @@ namespace Identity.Service.Security;
 public static partial class SchoolEmail
 {
     // Kullanıcı adında yalnızca bu karakterlere izin verilir; ikinci bir '@' geçemez.
-    [GeneratedRegex(@"\A[a-z0-9._%+-]+\z")]
+    // '+' da yok: "ali+1@" ve "ali+2@" aynı kutuya düşer, tek kişi sınırsız hesap açabilirdi.
+    [GeneratedRegex(@"\A[a-z0-9._%-]+\z")]
     private static partial Regex LocalPart();
 
     // "Ali@POSTA.mu.edu.tr " ile "ali@posta.mu.edu.tr" aynı hesap sayılsın.

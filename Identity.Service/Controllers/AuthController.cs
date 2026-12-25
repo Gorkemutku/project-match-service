@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Identity.Service.Contracts;
 using Identity.Service.Data;
 using Identity.Service.Models;
@@ -7,7 +6,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Identity.Service.Controllers;
 
@@ -16,8 +14,7 @@ namespace Identity.Service.Controllers;
 public sealed class AuthController(
     AppIdentityDbContext dbContext,
     IPasswordHasher<AppUser> passwordHasher,
-    JwtTokenService tokenService,
-    IConfiguration configuration) : ControllerBase
+    JwtTokenService tokenService) : ControllerBase
 {
     // Kayıtlı olmayan e-postada da hash hesaplansın diye kullanılır (bkz. Login).
     private static readonly string DummyHash =
@@ -25,48 +22,6 @@ public sealed class AuthController(
 
     private const int MaxFailedLogins = 5;
     private static readonly TimeSpan FailedLoginWindow = TimeSpan.FromMinutes(15);
-
-    [HttpPost("register")]
-    public async Task<ActionResult<AuthResponse>> Register(
-        RegisterRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = SchoolEmail.Normalize(request.Email);
-        var allowedDomain = configuration["Auth:AllowedEmailDomain"]!;
-
-        if (!SchoolEmail.IsAllowed(email, allowedDomain))
-        {
-            return BadRequest($"Yalnızca @{allowedDomain} uzantılı e-posta ile kayıt olabilirsiniz.");
-        }
-
-        if (await dbContext.Users.AnyAsync(u => u.Email == email, cancellationToken))
-        {
-            return Conflict("Bu e-posta ile zaten bir hesap var.");
-        }
-
-        var user = new AppUser { Email = email, FullName = request.FullName.Trim() };
-        user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
-
-        dbContext.Users.Add(user);
-
-        // Duyuru, kullanıcıyla aynı anda kaydedilir; RabbitMQ'ya OutboxDispatcher gönderir.
-        dbContext.OutboxMessages.Add(new OutboxMessage
-        {
-            Payload = JsonSerializer.Serialize(new UserRegisteredEvent(user.Id, user.FullName, user.CreatedAt)),
-            CreatedAt = user.CreatedAt
-        });
-
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            return Conflict("Bu e-posta ile zaten bir hesap var.");
-        }
-
-        return StatusCode(StatusCodes.Status201Created, ToResponse(user));
-    }
 
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(
@@ -101,7 +56,7 @@ public sealed class AuthController(
                 .SetProperty(u => u.FailedLoginCount, 0)
                 .SetProperty(u => u.FailedLoginsExpireAt, (DateTimeOffset?)null), cancellationToken);
 
-        return Ok(ToResponse(user));
+        return Ok(tokenService.CreateResponse(user));
     }
 
     [Authorize]
@@ -183,11 +138,5 @@ public sealed class AuthController(
         return StatusCode(
             StatusCodes.Status429TooManyRequests,
             $"Çok fazla yanlış deneme yapıldı. {minutes} dakika sonra tekrar deneyin.");
-    }
-
-    private AuthResponse ToResponse(AppUser user)
-    {
-        var (token, expiresAt) = tokenService.Create(user);
-        return new AuthResponse(token, expiresAt, user.Id, user.Email, user.FullName, tokenService.IsAdmin(user));
     }
 }

@@ -1,4 +1,5 @@
 using Identity.Service.Data;
+using Identity.Service.Mail;
 using Identity.Service.Messaging;
 using Identity.Service.Models;
 using Identity.Service.Security;
@@ -13,6 +14,8 @@ builder.Services.AddDbContext<AppIdentityDbContext>(options =>
 
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddSingleton<RabbitMqEventPublisher>();
 builder.Services.AddHostedService<OutboxDispatcher>();
 

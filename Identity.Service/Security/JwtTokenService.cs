@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Identity.Service.Contracts;
 using Identity.Service.Models;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -44,9 +45,16 @@ public sealed class JwtTokenService
         ClockSkew = TimeSpan.FromSeconds(30)
     };
 
-    public bool IsAdmin(AppUser user) => _adminEmails.Contains(user.Email);
+    private bool IsAdmin(AppUser user) => _adminEmails.Contains(user.Email);
 
-    public (string Token, DateTimeOffset ExpiresAt) Create(AppUser user)
+    // Giriş ve kayıt doğrulama aynı cevabı döner.
+    public AuthResponse CreateResponse(AppUser user)
+    {
+        var (token, expiresAt) = Create(user);
+        return new AuthResponse(token, expiresAt, user.Id, user.Email, user.FullName, IsAdmin(user));
+    }
+
+    private (string Token, DateTimeOffset ExpiresAt) Create(AppUser user)
     {
         var now = DateTimeOffset.UtcNow;
         var expiresAt = now.Add(_lifetime);

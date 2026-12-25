@@ -14,6 +14,14 @@ public sealed class RegisterRequest
     public string Password { get; set; } = string.Empty;
 }
 
+public sealed class VerifyRegistrationRequest
+{
+    public Guid RegistrationId { get; set; }
+
+    [Required, RegularExpression("[0-9]{6}", ErrorMessage = "Kod 6 rakamdan oluşur.")]
+    public string Code { get; set; } = string.Empty;
+}
+
 public sealed class LoginRequest
 {
     [Required, MaxLength(254)]
@@ -31,6 +39,8 @@ public sealed class ChangePasswordRequest
     [Required, StringLength(128, MinimumLength = 8)]
     public string NewPassword { get; set; } = string.Empty;
 }
+
+public sealed record RegistrationStartedResponse(Guid RegistrationId, DateTimeOffset ExpiresAt);
 
 public sealed record AuthResponse(
     string AccessToken,

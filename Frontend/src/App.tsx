@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { clearSession, getSession } from "./api/authApi";
 import { AdminPage } from "./pages/AdminPage";
+import { EventDetailPage } from "./pages/EventDetailPage";
+import { EventsPage } from "./pages/EventsPage";
 import { FoodQrPage } from "./pages/FoodQrPage";
 import { LoginPage } from "./pages/LoginPage";
 import { LostFoundDetailPage } from "./pages/LostFoundDetailPage";
@@ -32,6 +34,7 @@ export default function App() {
                     <NavLink to="/projeler">Projeler</NavLink>
                     <NavLink to="/basvurularim">Başvurularım</NavLink>
                     <NavLink to="/kayip-esya">Kayıp eşya</NavLink>
+                    <NavLink to="/etkinlikler">Etkinlikler</NavLink>
                     <NavLink to="/profil" end>
                         Profilim
                     </NavLink>
@@ -49,6 +52,8 @@ export default function App() {
                 <Route path="/basvurularim" element={<MyApplicationsPage />} />
                 <Route path="/kayip-esya" element={<LostFoundPage />} />
                 <Route path="/kayip-esya/:itemId" element={<LostFoundDetailPage />} />
+                <Route path="/etkinlikler" element={<EventsPage />} />
+                <Route path="/etkinlikler/:eventId" element={<EventDetailPage />} />
                 <Route path="/profil" element={<MyProfilePage />} />
                 <Route path="/profil/:userId" element={<StudentProfilePage />} />
                 {session.isAdmin && <Route path="/yonetim" element={<AdminPage />} />}

@@ -68,7 +68,7 @@ input, select, textarea {
 
 textarea { resize: vertical; }
 
-button {
+button, a.button {
     padding: 8px 14px;
     border: 1px solid var(--field-line);
     border-radius: 8px;
@@ -82,15 +82,17 @@ button {
 
 button:hover:not(:disabled) { background: var(--off-bg); }
 
-button.primary, button[type="submit"] {
+button.primary, a.button.primary, button[type="submit"] {
     border-color: var(--primary);
     background: var(--primary);
     color: #fff;
 }
 
-button.primary:hover:not(:disabled), button[type="submit"]:hover:not(:disabled) {
+button.primary:hover:not(:disabled), a.button.primary:hover, button[type="submit"]:hover:not(:disabled) {
     background: var(--primary-dark);
 }
+
+a.button { text-decoration: none; }
 
 button.danger { border-color: var(--bad); color: var(--bad); }
 button.danger:hover:not(:disabled) { background: var(--bad-bg); }
@@ -110,10 +112,10 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 .brand { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
 
-.topbar nav { display: flex; gap: 4px; margin-right: auto; }
+.topbar nav { display: flex; gap: 2px; margin-right: auto; }
 
 .topbar nav a {
-    padding: 7px 11px;
+    padding: 7px 8px;
     border-radius: 8px;
     color: var(--muted);
     font-weight: 600;
